@@ -1,0 +1,29 @@
+# Changelog
+
+All notable changes to Rei are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/) while in 0.x: a minor version for new features or a change of the `rei-api` contract, a patch version for fixes.
+
+Changes that break files in your `config/` folder go under **Breaking**, with what to do about them.
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-01
+
+First tagged version: the state of Rei as used day to day since 2026-11-26.
+
+### Added
+
+- `rei` command: opens each project as a tab of one shared Windows Terminal window (`-w rei`), titled with 零 and the project name. Claude Code on the left (3/4), the panel on the right (1/4), with a draggable divider.
+- Project selection: numbered menu, names, `-All`, `-List` and `-DryRun`.
+- Management commands: `-Config`, `-Customize`, `-Uninstall`, `-Help` and `-Version`.
+- Panel made of sections: built-in `git`, `ports`, `check` and `system`; your own in `config/widgets/`, chosen and ordered with `panel.sections`; `-TestSection` to validate one. Block progress bars, kanji header and keys (`c` runs the project check, `q` or `Esc` quits).
+- Claude Code status line (`scripts/statusline.ps1`).
+- Theme: Windows Terminal colour scheme where every non-neutral colour is a shade of red, installed as a fragment without touching your `settings.json`.
+- Interactive installer (`npx github:rafafields/rei`, built on clack): projects, colours, font (detects JetBrains Mono Nerd Font v3), panel options, the `rei` function in your PowerShell profile and uninstall. It can hand the panel setup to Claude Code.
+- `CHANGELOG.md` and the release process in `docs/releasing.md`.
+
+### Changed
+
+- Moved from Alacritty to Windows Terminal (2026-11-26). The Shift+Enter, Ctrl+Backspace and Ctrl+Delete bindings of the Alacritty setup are not carried over.
+
+[Unreleased]: https://github.com/rafafields/rei/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/rafafields/rei/releases/tag/v0.1.0

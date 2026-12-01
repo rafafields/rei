@@ -18,3 +18,4 @@ Rei (零) is a terminal workspace for Windows: Windows Terminal, one tab per pro
 - A new section is done only when `scripts\panel.ps1 -Name <project> -TestSection <name>` prints OK.
 - After changing a script, run `rei <project> -DryRun` to check it still parses and lays out.
 - Update the matching file in `docs/` when behaviour changes.
+- When working on Rei itself (not customising it for a user), add a line under `[Unreleased]` in `CHANGELOG.md` for every change a user would notice. Versions, tags and releases follow `docs/releasing.md`; the version number lives only in `package.json`.

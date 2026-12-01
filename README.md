@@ -69,6 +69,7 @@ rei my-project -DryRun   # print what would run, launch nothing
 rei -Config              # go to the folder where Rei is installed
 rei -Customize           # run the installer again: colours, font, projects...
 rei -Uninstall           # remove Rei's terminal profile and your PowerShell profile block
+rei -Version             # print the installed version
 rei -Help                # list the commands
 ```
 
@@ -90,10 +91,13 @@ All options are in [docs/launcher.md](docs/launcher.md).
 
 ## Known limits
 
-- Each `rei` command opens its own window; projects launched together are tabs of that window.
 - The Shift+Enter, Ctrl+Backspace and Ctrl+Delete bindings of the old Alacritty setup are not carried over (Windows Terminal keeps them in your own `settings.json`).
 - The panel only detects servers whose command line contains the project path.
 - The weekly reset in the status line only exists for claude.ai subscriptions.
+
+## Versions
+
+Changes are listed in [CHANGELOG.md](CHANGELOG.md). Releases are tagged `vX.Y.Z`; `rei -Version` prints the one you have. How a release is made: [docs/releasing.md](docs/releasing.md).
 
 ## License
 

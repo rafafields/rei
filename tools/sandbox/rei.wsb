@@ -1,0 +1,12 @@
+<Configuration>
+  <!-- Clean Windows to test a Rei install. See docs/releasing.md. -->
+  <MappedFolders>
+    <MappedFolder>
+      <HostFolder>C:\code\rei</HostFolder>
+      <SandboxFolder>C:\rei-src</SandboxFolder>
+      <ReadOnly>true</ReadOnly>
+    </MappedFolder>
+  </MappedFolders>
+  <Networking>Enable</Networking>
+  <ClipboardRedirection>Enable</ClipboardRedirection>
+</Configuration>

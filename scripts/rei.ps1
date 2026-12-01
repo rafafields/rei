@@ -17,6 +17,7 @@
   rei -Customize      # run the installer again to change colours, font, projects...
   rei -Uninstall      # remove Rei from Windows Terminal and from your PowerShell profile
   rei -Help           # list the commands
+  rei -Version        # print the installed version
 #>
 [CmdletBinding()]
 param(
@@ -28,7 +29,8 @@ param(
     [switch]$Config,
     [Alias('Customise')][switch]$Customize,
     [switch]$Uninstall,
-    [switch]$Help
+    [switch]$Help,
+    [switch]$Version
 )
 
 $ErrorActionPreference = 'Stop'
@@ -40,6 +42,13 @@ function Fail([string]$Message) {
 
 # --- management commands (they work even before there is a project list) ---------------------
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+
+if ($Version) {
+    # package.json is the single source of the version (see docs/releasing.md).
+    $package = Get-Content -LiteralPath (Join-Path $root 'package.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    Write-Output "rei $($package.version)"
+    return
+}
 
 if ($Help) {
     Write-Host ''
@@ -59,6 +68,7 @@ if ($Help) {
     Write-Host '                           panel options (your current values are the defaults)'
     Write-Host '  rei -Uninstall           remove Rei from Windows Terminal and your PowerShell profile'
     Write-Host '                           (keeps the folder and your projects)'
+    Write-Host '  rei -Version             print the installed version'
     Write-Host '  rei -Help                show this help'
     Write-Host ''
     return

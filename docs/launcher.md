@@ -6,7 +6,7 @@
 
 ```
 rei [name ...] [-All] [-List] [-DryRun]
-rei -Config | -Customize | -Uninstall | -Help
+rei -Config | -Customize | -Uninstall | -Version | -Help
 ```
 
 | Argument | Effect |
@@ -19,6 +19,7 @@ rei -Config | -Customize | -Uninstall | -Help
 | `-Config` | Change your current directory to the folder Rei is installed in (the `rei` function in your profile does this; run as a script it prints the path and opens it in Explorer). |
 | `-Customize` | Run the installer again (`installer/index.mjs --customize`): projects, colours, font and panel options, with your current values as defaults. Needs Node. |
 | `-Uninstall` | Run the uninstaller (`--uninstall`): removes the theme imports and the profile block, keeps the folder and your projects. |
+| `-Version` | Print the installed version (read from `package.json`). |
 | `-Help` | Print this list of commands. |
 
 A project whose directory does not exist is skipped with a warning. If Windows Terminal (`wt`) or `claude` cannot be found, the command stops with a message.
