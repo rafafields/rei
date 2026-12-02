@@ -20,6 +20,8 @@ function Initialize-ReiWindowApi {
     if ('ReiWindowApi' -as [type]) { return }
     Add-Type -TypeDefinition @'
 using System; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Text;
+// A Windows Terminal window found by ReiWindowApi.Find.
+public class ReiWindow { public IntPtr Handle; public bool Visible; }
 public static class ReiWindowApi {
     delegate bool EnumProc(IntPtr h, IntPtr l);
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc p, IntPtr l);
@@ -28,14 +30,14 @@ public static class ReiWindowApi {
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
-    // Windows Terminal windows with exactly this title: handle and visibility.
-    public static List<KeyValuePair<IntPtr, bool>> Find(string title) {
-        var found = new List<KeyValuePair<IntPtr, bool>>();
+    // Windows Terminal windows with exactly this title.
+    public static List<ReiWindow> Find(string title) {
+        var found = new List<ReiWindow>();
         EnumWindows((h, l) => {
             var c = new StringBuilder(64); GetClassName(h, c, 64);
             if (c.ToString() == "CASCADIA_HOSTING_WINDOW_CLASS") {
                 var t = new StringBuilder(256); GetWindowText(h, t, 256);
-                if (t.ToString() == title) found.Add(new KeyValuePair<IntPtr, bool>(h, IsWindowVisible(h)));
+                if (t.ToString() == title) found.Add(new ReiWindow { Handle = h, Visible = IsWindowVisible(h) });
             }
             return true;
         }, IntPtr.Zero);
@@ -65,9 +67,9 @@ function Show-ReiWindow([Parameter(Mandatory)][string]$Title, [Parameter(Mandato
             $stillWaiting = $false
             $toShow = @()
             foreach ($w in $windows) {
-                if ($w.Value) { continue }
-                if (-not $hiddenSince.ContainsKey($w.Key)) { $hiddenSince[$w.Key] = $now }
-                if (($now - $hiddenSince[$w.Key]).TotalMilliseconds -ge $script:ReiWindowGraceMs) { $toShow += $w.Key }
+                if ($w.Visible) { continue }
+                if (-not $hiddenSince.ContainsKey($w.Handle)) { $hiddenSince[$w.Handle] = $now }
+                if (($now - $hiddenSince[$w.Handle]).TotalMilliseconds -ge $script:ReiWindowGraceMs) { $toShow += $w.Handle }
                 else { $stillWaiting = $true }
             }
             if ($windows.Count -gt 0 -and -not $stillWaiting) {
