@@ -6,7 +6,7 @@ $scripts = (Resolve-Path (Join-Path $PSScriptRoot '..\scripts')).Path
 . (Join-Path $scripts 'window.ps1')   # without -Title it only defines its functions
 
 $t0 = [DateTime]'2026-12-02T10:00:00'
-function New-Window([int]$Handle, [bool]$Visible) { [pscustomobject]@{ Handle = [IntPtr]$Handle; Visible = $Visible } }
+function New-Window([int]$Handle, [bool]$Visible, [bool]$Hung = $false) { [pscustomobject]@{ Handle = [IntPtr]$Handle; Visible = $Visible; Hung = $Hung } }
 
 Test 'step: no window yet, look again' {
     $r = Get-ReiWindowStep @() @{} $t0 1500
@@ -76,6 +76,23 @@ Test 'step: a visible window next to a hidden one in its grace period, still wai
     Assert-Equal 'grace' $r.Status 'waits for the hidden one'
 }
 
+Test 'step: a hung window is reported at once, not shown and not waited for' {
+    $since = @{}
+    $r = Get-ReiWindowStep @(New-Window 1 $false $true) $since $t0 1500
+    Assert-Equal 'done' $r.Status 'done: it cannot be shown, waiting does not help'
+    Assert-Equal 0 @($r.Show).Count 'not shown'
+    Assert-Equal ([IntPtr]1) @($r.Hung)[0] 'reported as hung'
+    Assert-True (-not $since.ContainsKey([IntPtr]1)) 'no grace period for it'
+}
+
+Test 'step: a hung window next to one that is due, both reported' {
+    $since = @{ ([IntPtr]2) = $t0 }
+    $r = Get-ReiWindowStep @((New-Window 1 $false $true), (New-Window 2 $false)) $since $t0.AddMilliseconds(1500) 1500
+    Assert-Equal 'done' $r.Status 'done'
+    Assert-Equal ([IntPtr]2) @($r.Show)[0] 'the hidden one is shown'
+    Assert-Equal ([IntPtr]1) @($r.Hung)[0] 'the hung one is reported'
+}
+
 $title = 'X rei'
 Test 'log: a visible window is not logged' {
     Assert-Null (Get-ReiWindowLogLine (New-ReiWindowResult -Found 1) $title $t0) 'nothing to log'
@@ -91,6 +108,14 @@ Test 'log: a window shown but kept behind' {
 
 Test 'log: no window found' {
     Assert-Equal '2026-12-02T10:00:00 the Rei window (X rei) not found within 4 s, so not checked' (Get-ReiWindowLogLine (New-ReiWindowResult) $title $t0) 'the line'
+}
+
+Test 'log: a hung window, even if another was shown' {
+    Assert-Match 'the Rei window \(X rei\) is not responding: Windows Terminal hung while creating it.*the next rei says how to close it$' (Get-ReiWindowLogLine (New-ReiWindowResult -Found 2 -Shown 1 -InFront 1 -Hung @([IntPtr]1)) $title $t0) 'the hung window comes first'
+}
+
+Test 'log: a window shown that stayed hidden' {
+    Assert-Match 'was hidden and stayed hidden when shown, though it was not hung$' (Get-ReiWindowLogLine (New-ReiWindowResult -Found 1 -NotShown 1) $title $t0) 'says so'
 }
 
 Test 'log: a failed check says why, even if nothing was found' {
@@ -152,6 +177,47 @@ Test 'log: nothing to log writes nothing' {
     try {
         Write-ReiWindowLog $null $dir
         Assert-True (-not (Test-Path -LiteralPath $dir)) 'no folder, no file'
+    } finally { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
+function New-TestDir { $d = Join-Path $env:TEMP ('rei-window-test-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Path $d | Out-Null; $d }
+
+Test 'hung note: written by the check, read back while the window is still hung' {
+    $dir = New-TestDir
+    try {
+        Set-ReiHungWindow 4242 ([IntPtr]777) $dir
+        Assert-Equal '4242 777' (Get-Content -LiteralPath (Join-Path $dir 'window-hung.txt') -Raw).Trim() 'process id and handle'
+        $id = Get-ReiHungWindowProcess $dir { param($h) $h -eq [IntPtr]777 } { param($h) 4242 }
+        Assert-Equal 4242 $id 'the Windows Terminal process to close'
+        Assert-True (Test-Path -LiteralPath (Join-Path $dir 'window-hung.txt')) 'the note stays while it holds'
+    } finally { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
+Test 'hung note: removed once the window responds again' {
+    $dir = New-TestDir
+    try {
+        Set-ReiHungWindow 4242 ([IntPtr]777) $dir
+        Assert-Null (Get-ReiHungWindowProcess $dir { param($h) $false } { param($h) 4242 }) 'nothing to close'
+        Assert-True (-not (Test-Path -LiteralPath (Join-Path $dir 'window-hung.txt'))) 'note removed'
+    } finally { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
+Test 'hung note: removed once its process is gone (the handle belongs to another, or none)' {
+    $dir = New-TestDir
+    try {
+        Set-ReiHungWindow 4242 ([IntPtr]777) $dir
+        Assert-Null (Get-ReiHungWindowProcess $dir { param($h) $true } { param($h) 0 }) 'nothing to close'
+        Assert-True (-not (Test-Path -LiteralPath (Join-Path $dir 'window-hung.txt'))) 'note removed'
+    } finally { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
+Test 'hung note: none, or unreadable, means nothing to close' {
+    $dir = New-TestDir
+    try {
+        Assert-Null (Get-ReiHungWindowProcess $dir { param($h) $true } { param($h) 1 }) 'no note'
+        Set-Content -LiteralPath (Join-Path $dir 'window-hung.txt') -Value 'garbage' -Encoding ASCII
+        Assert-Null (Get-ReiHungWindowProcess $dir { param($h) $true } { param($h) 1 }) 'unreadable note'
+        Assert-True (-not (Test-Path -LiteralPath (Join-Path $dir 'window-hung.txt'))) 'unreadable note removed'
     } finally { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue }
 }
 

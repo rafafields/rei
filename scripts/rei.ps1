@@ -288,6 +288,16 @@ for ($i = 1; $i -lt $opened.Count; $i++) { $commands.Add('focus-tab -p') }
 $wtArgs = @('-w', 'rei') + $(if ($maximized) { @('--maximized') } else { @() })
 $line = ($wtArgs -join ' ') + ' ' + ($commands -join ' ; ')
 
+# A Rei window that hung while Windows Terminal created it (noted by an earlier check, see
+# scripts/window.ps1) can never be shown, and -w rei would send these tabs to it too: say so instead.
+$hungProcess = & (Join-Path $PSScriptRoot 'window.ps1') -HungProcess
+if ($hungProcess) {
+    Write-Host "rei: the Rei window is not responding: Windows Terminal hung while creating it, so its tabs run but it cannot be shown, and new tabs would go to it too." -ForegroundColor Red
+    Write-Host "     Close that Windows Terminal (every tab in it, including any open Claude Code session) and run rei again:" -ForegroundColor Red
+    Write-Host "     Stop-Process -Id $hungProcess"
+    if (-not $DryRun) { exit 1 }
+}
+
 if ($DryRun) {
     Write-Host "[dry-run] wt $line"
     Write-Host ("[dry-run] tabs: {0}" -f ($opened -join ', '))

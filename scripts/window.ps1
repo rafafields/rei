@@ -2,39 +2,54 @@
 #
 # Sometimes Windows Terminal creates the Rei window hidden: the process and its tabs run, but nothing
 # is on screen. Every later `rei` sends its tabs to that hidden window (-w rei), so rei seems to do
-# nothing. It happened twice on 2026-12-02 right after running the installer, launched from Alacritty;
-# it could not be reproduced on purpose. After launching, rei looks for the Rei window and shows it if
-# it is hidden. Windows Terminal cannot be asked which window is named rei, so rei finds it by its
-# title: a window's title is its focused tab's, and rei has just focused a tab titled with the kanji
-# and the project name. Matching that exact title, not only the kanji, leaves alone other windows
-# that happen to have a tab titled with the kanji.
+# nothing. It happened twice on 2026-12-02 right after running the installer, launched from Alacritty,
+# and again that afternoon after a reinstall; it could not be reproduced on purpose. The third time
+# showed why: the window was not only hidden but hung (not responding) since it was created, so it
+# could not be shown at all, and ShowWindow on it never returned.
+#
+# After launching, rei looks for the Rei window. Windows Terminal cannot be asked which window is
+# named rei, so rei finds it by its title: a window's title is its focused tab's, and rei has just
+# focused a tab titled with the kanji and the project name. Matching that exact title, not only the
+# kanji, leaves alone other windows that happen to have a tab titled with the kanji. A hidden window
+# is matched by the kanji alone: a hung one keeps the title it was created with, whatever tab a later
+# rei focused. A hidden window is shown; a hung one cannot be, so it is noted in data/window-hung.txt
+# and the next rei says so and how to close it, instead of sending its tabs there too.
 #
 # rei.ps1 runs `window.ps1 -Title <tab title> -Background`, which starts this file again in a new
 # process with no console and returns at once: the check can take seconds and the C# below takes a
-# moment to compile, so `rei` does not wait for it. That process cannot print, so a window it had to
-# show, or could not find, is logged to data/window.log. Without -Background the check runs now;
-# without -Title the file only defines its functions.
-param([string]$Title, [switch]$NotMaximized, [switch]$Background)
+# moment to compile, so `rei` does not wait for it. That process cannot print, so what it found is
+# logged to data/window.log. Without -Background the check runs now. `window.ps1 -HungProcess` gives
+# the id of a Windows Terminal process whose Rei window is still hung, if any. With none of these the
+# file only defines its functions.
+param([string]$Title, [switch]$NotMaximized, [switch]$Background, [switch]$HungProcess)
 
 function Initialize-ReiWindowApi {
     if ('ReiWindowApi' -as [type]) { return }
     Add-Type -TypeDefinition @'
 using System; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Text;
-// A Windows Terminal window found by ReiWindowApi.Find.
-public class ReiWindow { public IntPtr Handle; public bool Visible; }
+// A Windows Terminal window found by ReiWindowApi.Find. Hung: not responding (Windows' own test,
+// IsHungAppWindow: no messages handled for 5 s), so it cannot be shown.
+public class ReiWindow { public IntPtr Handle; public bool Visible; public bool Hung; }
 public static class ReiWindowApi {
     delegate bool EnumProc(IntPtr h, IntPtr l);
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc p, IntPtr l);
     [DllImport("user32.dll")] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+    // Reads the title Windows keeps for the window: unlike GetWindowText it never asks the window,
+    // so it does not wait on a hung one.
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int InternalGetWindowText(IntPtr h, StringBuilder s, int n);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
-    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+    [DllImport("user32.dll")] static extern bool IsHungAppWindow(IntPtr h);
+    [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr h, int cmd);
     [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    public static bool IsHung(IntPtr h) { return IsHungAppWindow(h); }
+    public static int ProcessOf(IntPtr h) { uint pid; GetWindowThreadProcessId(h, out pid); return (int)pid; }
     // Shows a hidden window: maximised, or else as it was. A window sent to the notification area was
     // minimised before Windows Terminal hid it, and SW_SHOW would leave it minimised (on the taskbar
     // only), so a minimised one is restored; any other is shown as it is, keeping a maximised one so.
+    // Async: it only posts the request, so it returns even if the window is hung.
     public static void Show(IntPtr h, bool maximized) {
-        ShowWindow(h, maximized ? 3 : (IsIconic(h) ? 9 : 5));   // SW_SHOWMAXIMIZED, SW_RESTORE, SW_SHOW
+        ShowWindowAsync(h, maximized ? 3 : (IsIconic(h) ? 9 : 5));   // SW_SHOWMAXIMIZED, SW_RESTORE, SW_SHOW
     }
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
@@ -50,14 +65,16 @@ public static class ReiWindowApi {
         }
         return GetForegroundWindow() == h;
     }
-    // Windows Terminal windows with exactly this title.
-    public static List<ReiWindow> Find(string title) {
+    // Windows Terminal windows titled exactly $title, and hidden ones whose title starts with $prefix.
+    public static List<ReiWindow> Find(string title, string prefix) {
         var found = new List<ReiWindow>();
         EnumWindows((h, l) => {
             var c = new StringBuilder(64); GetClassName(h, c, 64);
             if (c.ToString() == "CASCADIA_HOSTING_WINDOW_CLASS") {
-                var t = new StringBuilder(256); GetWindowText(h, t, 256);
-                if (t.ToString() == title) found.Add(new ReiWindow { Handle = h, Visible = IsWindowVisible(h) });
+                var t = new StringBuilder(256); InternalGetWindowText(h, t, 256);
+                string s = t.ToString(); bool visible = IsWindowVisible(h);
+                if (s == title || (!visible && prefix.Length > 0 && s.StartsWith(prefix, StringComparison.Ordinal)))
+                    found.Add(new ReiWindow { Handle = h, Visible = visible, Hung = IsHungAppWindow(h) });
             }
             return true;
         }, IntPtr.Zero);
@@ -67,59 +84,86 @@ public static class ReiWindowApi {
 '@
 }
 
-# How long rei waits for a Rei window to appear, and how long a window must stay hidden before rei
-# shows it: Windows Terminal titles a new window before it first shows it, so a window seen hidden
-# once may just be starting.
+# How long rei waits for a Rei window to appear; how long a window must stay hidden before rei shows
+# it (Windows Terminal titles a new window before it first shows it, so a window seen hidden once may
+# just be starting); and how long a shown window has to appear on screen before rei looks at why it
+# did not (longer than the 5 s after which Windows calls a window hung).
 $script:ReiWindowWaitMs = 4000
 $script:ReiWindowGraceMs = 1500
+$script:ReiWindowAppearMs = 6000
+# The start of every Rei tab title: the kanji and a space.
+$script:ReiWindowTitlePrefix = ([string][char]0x96F6) + ' '
 
-# One look at the windows titled like the Rei window: what to do next. $Windows have Handle and
-# Visible (ReiWindowApi.Find); $HiddenSince maps a handle to when it was first seen hidden, and is
+# One look at the windows titled like the Rei window: what to do next. $Windows have Handle, Visible
+# and Hung (ReiWindowApi.Find); $HiddenSince maps a handle to when it was first seen hidden, and is
 # updated. Status is 'none' (no window yet: look again until the wait is over), 'grace' (a hidden
 # window not yet hidden for $GraceMs: look again, whatever the wait) or 'done', with Show the handles
-# to show: those hidden for the whole grace period. A window hidden once and then visible is left
-# alone, and forgotten: if it is hidden again, its grace period starts over. Pure apart from
-# $HiddenSince, so tests/window.tests.ps1 can run it without a screen.
+# to show (those hidden for the whole grace period) and Hung the hung windows, which cannot be shown.
+# A window hidden once and then visible is left alone, and forgotten: if it is hidden again, its grace
+# period starts over. Pure apart from $HiddenSince, so tests/window.tests.ps1 can run it without a
+# screen.
 function Get-ReiWindowStep($Windows, [hashtable]$HiddenSince, [DateTime]$Now, [int]$GraceMs) {
     $Windows = @($Windows)
-    if ($Windows.Count -eq 0) { return [pscustomobject]@{ Status = 'none'; Show = @() } }
+    if ($Windows.Count -eq 0) { return [pscustomobject]@{ Status = 'none'; Show = @(); Hung = @() } }
     $show = @()
+    $hung = @()
     $grace = $false
     foreach ($w in $Windows) {
+        if ($w.Hung) { $HiddenSince.Remove($w.Handle); $hung += $w.Handle; continue }
         if ($w.Visible) { $HiddenSince.Remove($w.Handle); continue }
         if (-not $HiddenSince.ContainsKey($w.Handle)) { $HiddenSince[$w.Handle] = $Now }
         if (($Now - $HiddenSince[$w.Handle]).TotalMilliseconds -ge $GraceMs) { $show += $w.Handle }
         else { $grace = $true }
     }
-    if ($grace) { return [pscustomobject]@{ Status = 'grace'; Show = @() } }
-    [pscustomobject]@{ Status = 'done'; Show = $show }
+    if ($grace) { return [pscustomobject]@{ Status = 'grace'; Show = @(); Hung = @() } }
+    [pscustomobject]@{ Status = 'done'; Show = $show; Hung = $hung }
 }
 
 # What a check found and did, as Restore-HiddenReiWindow returns it and Get-ReiWindowLogLine reads it:
-# how many windows had the title (Found), how many it had to show (Shown), how many of those ended up
-# in front (InFront), and the message of anything that failed (Error, $null if nothing did).
-function New-ReiWindowResult([int]$Found = 0, [int]$Shown = 0, [int]$InFront = 0, [string]$Message) {
-    [pscustomobject]@{ Found = $Found; Shown = $Shown; InFront = $InFront; Error = $(if ($Message) { $Message } else { $null }) }
+# how many windows had the title (Found), how many it showed and appeared (Shown), how many of those
+# ended up in front (InFront), how many were shown but stayed hidden without being hung (NotShown),
+# the hung windows (Hung: handles, which cannot be shown) and the message of anything that failed
+# (Error, $null if nothing did).
+function New-ReiWindowResult([int]$Found = 0, [int]$Shown = 0, [int]$InFront = 0, [int]$NotShown = 0, $Hung = @(), [string]$Message) {
+    [pscustomobject]@{ Found = $Found; Shown = $Shown; InFront = $InFront; NotShown = $NotShown; Hung = @($Hung); Error = $(if ($Message) { $Message } else { $null }) }
+}
+
+# After Show: waits until the window is on screen ('visible'), Windows calls it hung ('hung'), or
+# $script:ReiWindowAppearMs are over ('hidden').
+function Wait-ReiWindowShown([IntPtr]$Handle) {
+    $deadline = [DateTime]::UtcNow.AddMilliseconds($script:ReiWindowAppearMs)
+    while ($true) {
+        if ([ReiWindowApi]::IsWindowVisible($Handle)) { return 'visible' }
+        if ([ReiWindowApi]::IsHung($Handle)) { return 'hung' }
+        if ([DateTime]::UtcNow -ge $deadline) { return 'hidden' }
+        Start-Sleep -Milliseconds 250
+    }
 }
 
 # Waits for a window titled $Title (the tab rei has just focused). Shows (maximised if $Maximized) and
-# brings to the front any that stays hidden for the grace period. Returns a New-ReiWindowResult; never
-# throws, rei has already launched.
+# brings to the front any that stays hidden for the grace period, and notes any that is hung. Returns a
+# New-ReiWindowResult; never throws, rei has already launched.
 function Restore-HiddenReiWindow([Parameter(Mandatory)][string]$Title, [Parameter(Mandatory)][bool]$Maximized) {
     try {
         Initialize-ReiWindowApi
         $deadline = [DateTime]::UtcNow.AddMilliseconds($script:ReiWindowWaitMs)
         $hiddenSince = @{}
         do {
-            $windows = @([ReiWindowApi]::Find($Title))
+            $windows = @([ReiWindowApi]::Find($Title, $script:ReiWindowTitlePrefix))
             $step = Get-ReiWindowStep $windows $hiddenSince ([DateTime]::UtcNow) $script:ReiWindowGraceMs
             if ($step.Status -eq 'done') {
-                $inFront = 0
+                $shown = 0; $inFront = 0; $notShown = 0
+                $hung = @($step.Hung)
                 foreach ($h in $step.Show) {
                     [ReiWindowApi]::Show($h, $Maximized)
-                    if ([ReiWindowApi]::BringToFront($h)) { $inFront++ }
+                    $state = Wait-ReiWindowShown $h
+                    if ($state -eq 'visible') {
+                        $shown++
+                        if ([ReiWindowApi]::BringToFront($h)) { $inFront++ }
+                    } elseif ($state -eq 'hung') { $hung += $h }
+                    else { $notShown++ }
                 }
-                return New-ReiWindowResult -Found $windows.Count -Shown (@($step.Show).Count) -InFront $inFront
+                return New-ReiWindowResult -Found $windows.Count -Shown $shown -InFront $inFront -NotShown $notShown -Hung $hung
             }
             Start-Sleep -Milliseconds 250
         } while ($step.Status -eq 'grace' -or [DateTime]::UtcNow -lt $deadline)   # a hidden window gets its whole grace period
@@ -133,10 +177,14 @@ function Restore-HiddenReiWindow([Parameter(Mandatory)][string]$Title, [Paramete
 function Get-ReiWindowLogLine($Result, [string]$Title, [DateTime]$Time) {
     $what = $null
     if ($Result.Error) { $what = 'the check failed: ' + $Result.Error }
-    elseif ($Result.Shown -gt 0) {
+    elseif (@($Result.Hung).Count -gt 0) {
+        $what = 'is not responding: Windows Terminal hung while creating it, so its tabs run but it cannot be shown; the next rei says how to close it'
+    } elseif ($Result.Shown -gt 0) {
         # Hidden by the startup bug, or sent to the notification area on purpose (Windows Terminal's
         # minimizeToNotificationArea): Windows does not say which, so the line names both.
         $what = 'was hidden (the startup bug, or sent to the notification area); it is shown again, ' + $(if ($Result.InFront -eq $Result.Shown) { 'in front' } else { 'but Windows kept it behind the active window' })
+    } elseif ($Result.NotShown -gt 0) {
+        $what = 'was hidden and stayed hidden when shown, though it was not hung'
     } elseif ($Result.Found -eq 0) {
         $what = 'not found within {0} s, so not checked' -f ($script:ReiWindowWaitMs / 1000)
     }
@@ -180,6 +228,38 @@ function Write-ReiWindowLog([string]$Line, [string]$Dir = $script:ReiWindowLogDi
     } catch { }
 }
 
+# window-hung.txt in $Dir: "<process id> <window handle>" of a hung Rei window, written by the check
+# for the next rei to read. Never throws.
+function Set-ReiHungWindow([int]$ProcessId, [IntPtr]$Handle, [string]$Dir = $script:ReiWindowLogDir) {
+    try {
+        if (-not (Test-Path -LiteralPath $Dir)) { New-Item -ItemType Directory -Path $Dir | Out-Null }
+        Set-Content -LiteralPath (Join-Path $Dir 'window-hung.txt') -Value ('{0} {1}' -f $ProcessId, $Handle.ToInt64()) -Encoding ASCII
+    } catch { }
+}
+
+# The id of the Windows Terminal process whose Rei window the check found hung, if that window is still
+# hung, else $null. A note that no longer holds (the process closed, or the window recovered) is
+# removed. $IsHung and $ProcessOf ask Windows; tests/window.tests.ps1 passes its own.
+function Get-ReiHungWindowProcess([string]$Dir = $script:ReiWindowLogDir, [scriptblock]$IsHung, [scriptblock]$ProcessOf) {
+    $file = Join-Path $Dir 'window-hung.txt'
+    if (-not (Test-Path -LiteralPath $file)) { return $null }
+    try {
+        if (-not $IsHung -or -not $ProcessOf) {
+            Initialize-ReiWindowApi
+            if (-not $IsHung) { $IsHung = { param($h) [ReiWindowApi]::IsHung($h) } }
+            if (-not $ProcessOf) { $ProcessOf = { param($h) [ReiWindowApi]::ProcessOf($h) } }
+        }
+        $parts = @((Get-Content -LiteralPath $file -Raw).Trim() -split '\s+')
+        $id = 0; $handle = [long]0
+        if ($parts.Count -eq 2 -and [int]::TryParse($parts[0], [ref]$id) -and [long]::TryParse($parts[1], [ref]$handle)) {
+            $h = [IntPtr]$handle
+            if ((& $ProcessOf $h) -eq $id -and (& $IsHung $h)) { return $id }
+        }
+    } catch { }
+    Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue
+    $null
+}
+
 # Starts the background process ($Process, from New-ReiWindowCheckProcess) and returns at once. If it
 # does not start, no check runs, so that is logged like a check that failed: rei prints nothing about
 # the check, and the log is the only place it can show.
@@ -191,9 +271,15 @@ function Start-ReiWindowCheck([System.Diagnostics.ProcessStartInfo]$Process, [st
     }
 }
 
-if ($Title -and $Background) {
+if ($HungProcess) {
+    Get-ReiHungWindowProcess
+} elseif ($Title -and $Background) {
     Start-ReiWindowCheck (New-ReiWindowCheckProcess $Title $NotMaximized) $Title
 } elseif ($Title) {
     $result = Restore-HiddenReiWindow -Title $Title -Maximized (-not $NotMaximized)
     Write-ReiWindowLog (Get-ReiWindowLogLine $result $Title (Get-Date))
+    $hung = @($result.Hung)
+    if ($hung.Count -gt 0) {
+        try { Initialize-ReiWindowApi; Set-ReiHungWindow ([ReiWindowApi]::ProcessOf($hung[0])) $hung[0] } catch { }
+    }
 }
