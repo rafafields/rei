@@ -24,6 +24,10 @@ Changes that break files in your `config/` folder go under **Breaking**, with wh
 - `special` is now the older form of `layout.panes`; it still works when `layout.panes` is not set.
 - `.gitignore` covers `config/layout.ps1` and `config/CUSTOMISED.md`.
 
+### Fixed
+
+- Installer: `npx github:rafafields/rei` installed Rei into npx's cache (the package has `scripts/rei.ps1`, so it passed for a checkout). The profile then pointed at a temporary folder, apart from any clone you already had. Now only a folder that git manages counts as a checkout; under npx the installer asks where to install (default `C:/code/rei`) and uses the clone there if there is one.
+
 ## [0.1.0] - 2026-12-01
 
 First tagged version: the state of Rei as used day to day since 2026-11-26.

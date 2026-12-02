@@ -5,6 +5,9 @@ import { makeMapper, normaliseHex, panelColors, contrast, retintTheme } from '..
 import { isInstalled, FONTS, initialFontId } from '../lib/fonts.mjs';
 import { buildConfig } from '../lib/config.mjs';
 import { buildFragment, panelFontSize } from '../lib/theme.mjs';
+import { isCheckout } from '../lib/system.mjs';
+import os from 'node:os';
+import path from 'node:path';
 
 const base = fs.readFileSync(new URL('../../theme/rei.json', import.meta.url), 'utf8');
 
@@ -103,4 +106,15 @@ test('JetBrains Mono Nerd Font is Rei\'s default font, unless the user chose ano
   assert.equal(initialFontId({ size: 12 }), 'jetbrains');
   assert.equal(initialFontId({ family: 'Consolas' }), 'consolas');
   assert.equal(initialFontId({ family: 'Fira Code' }), 'other');
+});
+
+test('isCheckout: scripts/rei.ps1 alone (npx cache) is not a checkout; with .git it is', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rei-checkout-'));
+  try {
+    fs.mkdirSync(path.join(dir, 'scripts'));
+    fs.writeFileSync(path.join(dir, 'scripts', 'rei.ps1'), '');
+    assert.equal(isCheckout(dir), false);
+    fs.writeFileSync(path.join(dir, '.git'), 'gitdir: elsewhere');   // a worktree
+    assert.equal(isCheckout(dir), true);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

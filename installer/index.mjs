@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { checkRequirements, powershell, profilePath } from './lib/system.mjs';
+import { checkRequirements, isCheckout, powershell, profilePath } from './lib/system.mjs';
 import { readConfig, buildConfig, writeConfig } from './lib/config.mjs';
 import { uninstallBlock, hasBlock, installScript } from './lib/profile.mjs';
 import { DEFAULT_PRIMARY, makeMapper, normaliseHex, panelColors, swatch } from './lib/palette.mjs';
@@ -20,7 +20,7 @@ const CLAUDE_ONLY = args.has('--claude');
 const CUSTOMISE = args.has('--customize') || args.has('--customise');
 const REPO_URL = 'https://github.com/rafafields/rei.git';
 const here = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const inCheckout = fs.existsSync(path.join(here, 'scripts', 'rei.ps1'));
+const inCheckout = isCheckout(here);   // false under npx: the package sits in npx's cache
 
 // Esc (or Ctrl+C) inside a step goes back one step; at the first step it leaves the installer.
 const BACK = Symbol('back');
