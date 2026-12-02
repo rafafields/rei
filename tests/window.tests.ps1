@@ -76,7 +76,7 @@ Test 'log: a visible window is not logged' {
 }
 
 Test 'log: a window shown and in front' {
-    Assert-Equal '2026-12-02T10:00:00 the Rei window (X rei) was hidden; it is shown again, in front' (Get-ReiWindowLogLine (New-Result 1 1 1) $title $t0) 'the line'
+    Assert-Equal '2026-12-02T10:00:00 the Rei window (X rei) was hidden (the startup bug, or sent to the notification area); it is shown again, in front' (Get-ReiWindowLogLine (New-Result 1 1 1) $title $t0) 'the line'
 }
 
 Test 'log: a window shown but kept behind' {

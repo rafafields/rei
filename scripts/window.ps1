@@ -120,7 +120,9 @@ function Get-ReiWindowLogLine($Result, [string]$Title, [DateTime]$Time) {
     $what = $null
     if ($Result.Error) { $what = 'the check failed: ' + $Result.Error }
     elseif ($Result.Shown -gt 0) {
-        $what = 'was hidden; it is shown again, ' + $(if ($Result.InFront -eq $Result.Shown) { 'in front' } else { 'but Windows kept it behind the active window' })
+        # Hidden by the startup bug, or sent to the notification area on purpose (Windows Terminal's
+        # minimizeToNotificationArea): Windows does not say which, so the line names both.
+        $what = 'was hidden (the startup bug, or sent to the notification area); it is shown again, ' + $(if ($Result.InFront -eq $Result.Shown) { 'in front' } else { 'but Windows kept it behind the active window' })
     } elseif ($Result.Found -eq 0) {
         $what = 'not found within {0} s, so not checked' -f ($script:ReiWindowWaitMs / 1000)
     }
