@@ -135,4 +135,24 @@ Test 'argument: the background process gets the title and -NotMaximized back unc
     } finally { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue }
 }
 
+Test 'process: a background process that does not start is logged' {
+    $dir = Join-Path $env:TEMP ('rei-window-test-' + [guid]::NewGuid().ToString('N'))
+    try {
+        $psi = New-ReiWindowCheckProcess 'X rei' $false
+        $psi.FileName = Join-Path $dir 'missing.exe'
+        Start-ReiWindowCheck $psi 'X rei' $dir
+        $log = Join-Path $dir 'window.log'
+        Assert-True (Test-Path -LiteralPath $log) 'window.log written (and its folder created)'
+        Assert-Match 'the Rei window \(X rei\) the check failed: the background process did not start: ' (Get-Content -LiteralPath $log -Raw) 'says why'
+    } finally { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
+Test 'log: nothing to log writes nothing' {
+    $dir = Join-Path $env:TEMP ('rei-window-test-' + [guid]::NewGuid().ToString('N'))
+    try {
+        Write-ReiWindowLog $null $dir
+        Assert-True (-not (Test-Path -LiteralPath $dir)) 'no folder, no file'
+    } finally { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
 Complete-Tests

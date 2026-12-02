@@ -169,16 +169,31 @@ function New-ReiWindowCheckProcess([string]$Title, [bool]$NotMaximized, [string]
     $psi
 }
 
+# Adds a line to window.log in $Dir (data/ by default), if there is one. Never throws: nothing can
+# be shown if writing the log fails.
+$script:ReiWindowLogDir = Join-Path (Split-Path -Parent $PSScriptRoot) 'data'
+function Write-ReiWindowLog([string]$Line, [string]$Dir = $script:ReiWindowLogDir) {
+    if (-not $Line) { return }
+    try {
+        if (-not (Test-Path -LiteralPath $Dir)) { New-Item -ItemType Directory -Path $Dir | Out-Null }
+        Add-Content -LiteralPath (Join-Path $Dir 'window.log') -Value $Line -Encoding UTF8
+    } catch { }
+}
+
+# Starts the background process ($Process, from New-ReiWindowCheckProcess) and returns at once. If it
+# does not start, no check runs, so that is logged like a check that failed: rei prints nothing about
+# the check, and the log is the only place it can show.
+function Start-ReiWindowCheck([System.Diagnostics.ProcessStartInfo]$Process, [string]$Title, [string]$LogDir = $script:ReiWindowLogDir) {
+    try { [void][System.Diagnostics.Process]::Start($Process) }
+    catch {
+        $result = New-ReiWindowResult -Message ('the background process did not start: ' + $_.Exception.Message)
+        Write-ReiWindowLog (Get-ReiWindowLogLine $result $Title (Get-Date)) $LogDir
+    }
+}
+
 if ($Title -and $Background) {
-    try { [void][System.Diagnostics.Process]::Start((New-ReiWindowCheckProcess $Title $NotMaximized)) } catch { }
+    Start-ReiWindowCheck (New-ReiWindowCheckProcess $Title $NotMaximized) $Title
 } elseif ($Title) {
     $result = Restore-HiddenReiWindow -Title $Title -Maximized (-not $NotMaximized)
-    $line = Get-ReiWindowLogLine $result $Title (Get-Date)
-    if ($line) {
-        try {
-            $dir = Join-Path (Split-Path -Parent $PSScriptRoot) 'data'
-            if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }
-            Add-Content -LiteralPath (Join-Path $dir 'window.log') -Value $line -Encoding UTF8
-        } catch { }
-    }
+    Write-ReiWindowLog (Get-ReiWindowLogLine $result $Title (Get-Date))
 }
