@@ -99,24 +99,23 @@ Test 'argument: quoted, with backslashes doubled only where they count' {
     Assert-Equal '"a\\\"b"' (ConvertTo-ReiProcessArg 'a\"b') 'backslash before a quote doubled'
 }
 
-Test 'argument: powershell.exe -File gets the title back unchanged' {
+Test 'argument: the background process gets the title and -NotMaximized back unchanged' {
     $dir = Join-Path $env:TEMP ('rei-window-test-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $dir | Out-Null
     try {
+        # Stands in for window.ps1: same command line (New-ReiWindowCheckProcess), echoes what it got.
         $echo = Join-Path $dir 'echo.ps1'
-        Set-Content -LiteralPath $echo -Encoding ASCII -Value 'param([string]$Title) [Console]::Out.Write([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Title)))'
-        $titles = @('X rei', 'X rei\', 'X a\\', 'X "q"', 'X a\"b', 'X semi;colon', (([string][char]0x96F6) + ' kanji'))
-        foreach ($t in $titles) {
-            $psi = New-Object System.Diagnostics.ProcessStartInfo
-            $psi.FileName = Join-Path $PSHOME 'powershell.exe'
-            $psi.Arguments = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File {0} -Title {1}' -f (ConvertTo-ReiProcessArg $echo), (ConvertTo-ReiProcessArg $t)
-            $psi.UseShellExecute = $false
-            $psi.CreateNoWindow = $true
+        Set-Content -LiteralPath $echo -Encoding ASCII -Value 'param([string]$Title, [switch]$NotMaximized) [Console]::Out.Write([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Title + "|" + $NotMaximized)))'
+        $cases = @('X rei', 'X rei\', 'X a\\', 'X "q"', 'X a\"b', 'X semi;colon', (([string][char]0x96F6) + ' kanji')) | ForEach-Object { @{ Title = $_; NotMaximized = $true } }
+        $cases += @{ Title = 'X rei\'; NotMaximized = $false }
+        foreach ($c in $cases) {
+            $psi = New-ReiWindowCheckProcess $c.Title $c.NotMaximized $echo
             $psi.RedirectStandardOutput = $true
             $p = [System.Diagnostics.Process]::Start($psi)
             $out = $p.StandardOutput.ReadToEnd()
             [void]$p.WaitForExit(30000)
-            Assert-Equal $t ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($out.Trim()))) "round trip of [$t]"
+            $got = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($out.Trim()))
+            Assert-Equal ($c.Title + '|' + $c.NotMaximized) $got "round trip of [$($c.Title)], NotMaximized $($c.NotMaximized)"
         }
     } finally { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue }
 }

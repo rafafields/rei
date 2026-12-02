@@ -145,18 +145,22 @@ function ConvertTo-ReiProcessArg([string]$Value) {
     '"' + $q + '"'
 }
 
-# No console window for the background process: with none, Windows Terminal (when it is the default
-# terminal) has no window to open for it.
+# The background process: this file run with -Title (and -NotMaximized), in a new powershell.exe with
+# no console window. With no console, Windows Terminal (when it is the default terminal) has no window
+# to open for it. $Script is for tests/window.tests.ps1, which runs a script that echoes what it gets.
+$script:ReiWindowScript = $PSCommandPath
+function New-ReiWindowCheckProcess([string]$Title, [bool]$NotMaximized, [string]$Script = $script:ReiWindowScript) {
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = Join-Path $PSHOME 'powershell.exe'
+    $psi.Arguments = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File {0} -Title {1}{2}' -f
+        (ConvertTo-ReiProcessArg $Script), (ConvertTo-ReiProcessArg $Title), $(if ($NotMaximized) { ' -NotMaximized' } else { '' })
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi
+}
+
 if ($Title -and $Background) {
-    try {
-        $psi = New-Object System.Diagnostics.ProcessStartInfo
-        $psi.FileName = Join-Path $PSHOME 'powershell.exe'
-        $psi.Arguments = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File {0} -Title {1}{2}' -f
-            (ConvertTo-ReiProcessArg (Join-Path $PSScriptRoot 'window.ps1')), (ConvertTo-ReiProcessArg $Title), $(if ($NotMaximized) { ' -NotMaximized' } else { '' })
-        $psi.UseShellExecute = $false
-        $psi.CreateNoWindow = $true
-        [void][System.Diagnostics.Process]::Start($psi)
-    } catch { }
+    try { [void][System.Diagnostics.Process]::Start((New-ReiWindowCheckProcess $Title $NotMaximized)) } catch { }
 } elseif ($Title) {
     $result = Restore-HiddenReiWindow -Title $Title -Maximized (-not $NotMaximized)
     $line = Get-ReiWindowLogLine $result $Title (Get-Date)
