@@ -259,11 +259,21 @@ async function locateRepo() {
     return here;
   }
   const dir = path.resolve(quit(await p.text({ message: 'Where should Rei be installed?', initialValue: 'C:/code/rei' })));
-  if (fs.existsSync(path.join(dir, 'scripts', 'rei.ps1'))) return dir;
+  if (fs.existsSync(path.join(dir, 'scripts', 'rei.ps1'))) return installDeps(dir);
   if (fs.existsSync(dir) && fs.readdirSync(dir).length) { p.cancel(`${dir} exists and is not a Rei checkout.`); process.exit(1); }
-  if (DRY) { p.log.info(`Would clone ${REPO_URL} into ${dir}`); return dir; }
+  if (DRY) { p.log.info(`Would clone ${REPO_URL} into ${dir} and install its dependencies`); return dir; }
   const r = spawnSync('git', ['clone', REPO_URL, dir], { stdio: 'inherit' });
   if (r.status !== 0) { p.cancel('git clone failed.'); process.exit(1); }
+  return installDeps(dir);
+}
+
+// Under npx this installer runs from npx's cache, which has its dependencies; the checkout it installs
+// into may not. rei -Customize and rei -Uninstall run the checkout's installer, so it needs them too.
+function installDeps(dir) {
+  if (DRY || fs.existsSync(path.join(dir, 'node_modules', '@clack', 'prompts'))) return dir;
+  p.log.info(`Installing the installer's dependencies in ${dir}`);
+  const r = spawnSync('npm', ['ci', '--omit=dev', '--no-audit', '--no-fund'], { cwd: dir, stdio: 'inherit', shell: true });
+  if (r.status !== 0) p.log.warn(`npm ci failed in ${dir}: rei -Customize and rei -Uninstall will install them when run.`);
   return dir;
 }
 

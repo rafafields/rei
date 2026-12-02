@@ -114,6 +114,14 @@ if ($Catalog) {
 
 if ($Customize -or $Uninstall) {
     if (-not (Get-Command node -ErrorAction SilentlyContinue)) { Fail 'Node.js is required for the installer (https://nodejs.org).' }
+    # A checkout made by `npx github:rafafields/rei` before the installer installed them has no
+    # node_modules: install the installer's dependencies first, once.
+    if (-not (Test-Path -LiteralPath (Join-Path $root 'node_modules\@clack\prompts'))) {
+        Write-Host "rei: installing the installer's dependencies (npm ci)..."
+        Push-Location -LiteralPath $root
+        try { & npm.cmd ci --omit=dev --no-audit --no-fund } finally { Pop-Location }   # npm.cmd: npm.ps1 may be blocked by the execution policy
+        if ($LASTEXITCODE -ne 0) { Fail "npm ci failed in $root; run it there and try again." }
+    }
     $flag = if ($Uninstall) { '--uninstall' } else { '--customize' }
     $extra = if ($DryRun) { @('--dry-run') } else { @() }
     & node (Join-Path $root 'installer\index.mjs') $flag @extra

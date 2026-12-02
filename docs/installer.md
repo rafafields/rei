@@ -3,7 +3,7 @@
 An interactive assistant built with [@clack/prompts](https://github.com/bombshell-dev/clack). Needs Node 18 or later.
 
 ```powershell
-npx github:rafafields/rei            # clones the repo and installs
+npx github:rafafields/rei            # clones the repo, installs its dependencies, and installs
 node installer/index.mjs             # from an existing checkout
 node installer/index.mjs --dry-run   # show what it would do, change nothing
 node installer/index.mjs --uninstall # remove the Rei fragment and the profile block
