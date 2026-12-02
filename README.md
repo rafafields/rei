@@ -75,6 +75,8 @@ rei -Help                # list the commands
 
 Keys in the panel: `c` runs the project's check (if it has one), `q` or `Esc` quits.
 
+**Screenshots to Claude Code**: take one with `Win+Shift+S`, click the Claude Code pane and press **`Alt+V`**. An `[Image #1]` chip appears in the prompt. `Ctrl+V` only pastes text: Windows Terminal keeps that key for its own paste, and Alt+V is Claude Code's image paste key on Windows. You can also drag an image file into the pane, or give Claude its path.
+
 ## Configuration
 
 `config/projects.json` (not committed; your paths stay on your machine):
@@ -92,6 +94,7 @@ All options are in [docs/launcher.md](docs/launcher.md). To change Rei beyond th
 ## Known limits
 
 - The Shift+Enter, Ctrl+Backspace and Ctrl+Delete bindings of the old Alacritty setup are not carried over (Windows Terminal keeps them in your own `settings.json`).
+- Images paste with `Alt+V`, not `Ctrl+V`. Making `Ctrl+V` paste images would mean unbinding it in Windows Terminal's own `settings.json`, for every tab and profile, and losing `Ctrl+V` for text; Rei doesn't touch that file.
 - The panel only detects servers whose command line contains the project path.
 - The weekly reset in the status line only exists for claude.ai subscriptions.
 

@@ -15,6 +15,8 @@ Changes that break files in your `config/` folder go under **Breaking**, with wh
 - `scripts/test.ps1`: runs the PowerShell tests in `tests/` (no dependencies) and the installer's tests.
 - Session log: sessions started by `rei` write `data/sessions/<session_id>.jsonl` with when each prompt, tool (and its duration), stop and notification happened, and the context window share and exact tokens after each answer (from the status line). Never prompts, answers or tool contents. Async hooks, so Claude never waits; your own hooks keep running. Logs older than 30 days are deleted. Off with `"sessionLog": false`. See `docs/session-log.md`.
 
+- README: how to paste a screenshot into Claude Code (`Win+Shift+S`, then `Alt+V`), and why `Ctrl+V` only pastes text.
+
 ### Changed
 
 - The layout moved from `scripts/rei.ps1` to `scripts/layout.ps1`. The default layout gives the same `wt` command line as before.
