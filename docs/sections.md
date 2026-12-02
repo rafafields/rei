@@ -14,10 +14,9 @@ Sections show in this order. `every` is the refresh interval in seconds (default
 
 ## The contract
 
-A section is a script with one parameter and one return value. Start your own with the `# rei-api: 1` header: this page is what rei-api 1 promises to sections ([extending.md](extending.md#rei-api-the-contract)).
+A section is a script with one parameter and one return value.
 
 ```powershell
-# rei-api: 1
 param($ctx)
 $C = $ctx.Colors
 @{ Title = 'TASKS'; Lines = @("$($C.Ok)3 en curso$($C.Reset)", "$($C.Dim)$(Cut 'una linea larga' $ctx.Width)$($C.Reset)") }

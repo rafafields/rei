@@ -1,27 +1,6 @@
 # Shared helpers for rei scripts (dot-sourced). Keep this file ASCII-only: Windows PowerShell 5.1
 # reads BOM-less files as ANSI.
 
-# rei-api: the contract between Rei and the files you write in config/ (layout.ps1, widgets/*.ps1).
-# It only goes up when one of those files would stop working; see docs/extending.md.
-$script:ReiApi = 1
-
-# Reads the "# rei-api: N" header from the first lines of a user file. $null when there is none.
-function Get-ReiApiVersion([string]$Path) {
-    foreach ($line in (Get-Content -LiteralPath $Path -TotalCount 10 -ErrorAction SilentlyContinue)) {
-        if ($line -match '^\s*#\s*rei-api:\s*(\d+)\s*$') { return [int]$Matches[1] }
-    }
-    $null
-}
-
-# $null when the user file can be used; otherwise the reason it can't. A file without the header is
-# treated as written for rei-api 1 (files from before the header existed).
-function Test-ReiApiCompatible([string]$Path) {
-    $v = Get-ReiApiVersion $Path
-    if ($null -eq $v) { $v = 1 }
-    if ($v -eq $script:ReiApi) { return $null }
-    "written for rei-api $v, this Rei uses rei-api $($script:ReiApi)"
-}
-
 function Get-ReiConfigPath {
     if ($env:REI_CONFIG) { return $env:REI_CONFIG }
     Join-Path $PSScriptRoot '..\config\projects.json'

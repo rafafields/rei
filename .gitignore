@@ -3,7 +3,4 @@ config/claude-settings.json
 node_modules/
 *.bak-rei-*
 config/widgets/
-config/layout.ps1
-config/CUSTOMISED.md
 config/theme.toml
-data/

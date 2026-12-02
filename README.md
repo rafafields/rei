@@ -1,7 +1,5 @@
 # Rei (零)
 
-[![test](https://github.com/rafafields/rei/actions/workflows/test.yml/badge.svg)](https://github.com/rafafields/rei/actions/workflows/test.yml)
-
 A terminal workspace for [Claude Code](https://claude.com/claude-code) on Windows, built on [Windows Terminal](https://aka.ms/terminal).
 
 One command opens each project as a tab of one Windows Terminal window, named after the project. Inside every tab:
@@ -21,7 +19,6 @@ Everything is wrapped in a dark theme where every colour that is not neutral is 
 | `scripts/rei.ps1` | The `rei` command: opens the tabs and panes | [docs/launcher.md](docs/launcher.md) |
 | `scripts/panel.ps1` | The right-hand panel, made of sections you can add to | [docs/panel.md](docs/panel.md), [docs/sections.md](docs/sections.md) |
 | `scripts/statusline.ps1` | Claude Code status line | [docs/statusline.md](docs/statusline.md) |
-| `catalog/panes.json` | External programs for the column (lazygit, bottom...), none installed by Rei | [docs/catalog.md](docs/catalog.md) |
 | `installer/` | Interactive installer (Node) | [docs/installer.md](docs/installer.md) |
 
 ## Requirements
@@ -68,19 +65,14 @@ rei                      # numbered menu
 rei my-project           # one project, by name
 rei -All                 # every project in the list
 rei -List                # show the list
-rei -Add                 # add a project: asks for its folder and the name for the command
-rei -Catalog             # programs you can add to the column next to Claude Code
 rei my-project -DryRun   # print what would run, launch nothing
 rei -Config              # go to the folder where Rei is installed
 rei -Customize           # run the installer again: colours, font, projects...
 rei -Uninstall           # remove Rei's terminal profile and your PowerShell profile block
-rei -Version             # print the installed version
 rei -Help                # list the commands
 ```
 
 Keys in the panel: `c` runs the project's check (if it has one), `q` or `Esc` quits.
-
-**Screenshots to Claude Code**: take one with `Win+Shift+S`, click the Claude Code pane and press **`Alt+V`**. An `[Image #1]` chip appears in the prompt. `Ctrl+V` only pastes text: Windows Terminal keeps that key for its own paste, and Alt+V is Claude Code's image paste key on Windows. You can also drag an image file into the pane, or give Claude its path.
 
 ## Configuration
 
@@ -94,18 +86,14 @@ Keys in the panel: `c` runs the project's check (if it has one), `q` or `Esc` qu
 }
 ```
 
-All options are in [docs/launcher.md](docs/launcher.md). To change Rei beyond them (more panes next to Claude Code, another layout, your own panel sections), see [docs/extending.md](docs/extending.md): everything you change lives in `config/`, so updates never overwrite it.
+All options are in [docs/launcher.md](docs/launcher.md).
 
 ## Known limits
 
+- Each `rei` command opens its own window; projects launched together are tabs of that window.
 - The Shift+Enter, Ctrl+Backspace and Ctrl+Delete bindings of the old Alacritty setup are not carried over (Windows Terminal keeps them in your own `settings.json`).
-- Images paste with `Alt+V`, not `Ctrl+V`. Making `Ctrl+V` paste images would mean unbinding it in Windows Terminal's own `settings.json`, for every tab and profile, and losing `Ctrl+V` for text; Rei doesn't touch that file.
 - The panel only detects servers whose command line contains the project path.
 - The weekly reset in the status line only exists for claude.ai subscriptions.
-
-## Versions
-
-Changes are listed in [CHANGELOG.md](CHANGELOG.md). Releases are tagged `vX.Y.Z`; `rei -Version` prints the one you have. How a release is made: [docs/releasing.md](docs/releasing.md).
 
 ## License
 

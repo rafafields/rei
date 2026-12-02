@@ -12,14 +12,12 @@ export function readConfig(repo) {
  * (panel.sections, special, your own additions) are kept, so running it again never wipes them.
  * The logo is gone: a leftover `panel.logo` from an older install is dropped.
  */
-export function buildConfig(existing, { projects, ratio, system, statusLine, bar, colors, theme, panes }) {
+export function buildConfig(existing, { projects, ratio, system, statusLine, bar, colors, theme }) {
   const cfg = { ...(existing ?? {}) };
   const set = (key, value, isDefault) => { if (isDefault) delete cfg[key]; else cfg[key] = value; };
   set('bar', bar, bar !== '/' && bar !== '|');
   const layout = { ...(cfg.layout ?? {}) };
   if (ratio === 0.75) delete layout.claudeRatio; else layout.claudeRatio = ratio;
-  // panes: undefined = leave layout.panes alone, null = drop it (the panel alone), an array = set it.
-  if (panes === null) delete layout.panes; else if (panes !== undefined) layout.panes = panes;
   set('layout', layout, !Object.keys(layout).length);
   set('statusLine', false, statusLine !== false);
   const panel = { ...(cfg.panel ?? {}) };

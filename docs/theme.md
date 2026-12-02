@@ -34,7 +34,7 @@ Every text colour has a contrast ratio of at least 4.5:1 against the background.
 
 ## Font
 
-Rei's font is **JetBrains Mono Nerd Font**: the installer selects it unless you already chose another one, and offers to install it with `winget` if it is missing. It writes the font to the profile in the fragment as `font.face` and `font.size`. If you install Rei by hand without the installer, the profile uses Windows Terminal's default font.
+The Rei profile uses Windows Terminal's default font until you choose one. The installer can pick one for you (and install it with `winget` when it is available there): it writes it to the profile in the fragment as `font.face` and `font.size`.
 
 ## Keys and selection
 

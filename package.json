@@ -1,7 +1,7 @@
 {
   "name": "rei-terminal",
   "version": "0.1.0",
-  "description": "Rei: Windows Terminal and Claude Code workspace for Windows",
+  "description": "Rei: Alacritty and Claude Code terminal workspace for Windows",
   "type": "module",
   "private": true,
   "license": "MIT",
