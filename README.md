@@ -67,6 +67,7 @@ rei                      # numbered menu
 rei my-project           # one project, by name
 rei -All                 # every project in the list
 rei -List                # show the list
+rei -Add                 # add the current folder as a project (or: rei -Add <folder> [<name>])
 rei my-project -DryRun   # print what would run, launch nothing
 rei -Config              # go to the folder where Rei is installed
 rei -Customize           # run the installer again: colours, font, projects...

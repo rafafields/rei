@@ -6,6 +6,7 @@
 
 ```
 rei [name ...] [-All] [-List] [-DryRun]
+rei -Add [<folder>] [<name>] [-DryRun]
 rei -Config | -Customize | -Uninstall | -Version | -Help
 ```
 
@@ -15,6 +16,7 @@ rei -Config | -Customize | -Uninstall | -Version | -Help
 | `name ...` | Launch these projects. An unknown name fails and lists the known ones. |
 | `-All` | Launch every project in the list. |
 | `-List` | Print the list. A `!` marks a directory that does not exist. |
+| `-Add [<folder>] [<name>]` | Add a project to `config/projects.json`: the current folder if none is given (a relative path counts from where you are), named after the folder in lowercase with dashes for spaces unless you give a name. A folder already in the list, or a name already used, is refused with the reason. The rest of the file is kept. With `-DryRun` it only says what it would add. |
 | `-DryRun` | Print the `wt` command line it would run; launch nothing. |
 | `-Config` | Change your current directory to the folder Rei is installed in (the `rei` function in your profile does this; run as a script it prints the path and opens it in Explorer). |
 | `-Customize` | Run the installer again (`installer/index.mjs --customize`): projects, colours, font and panel options, with your current values as defaults. Needs Node. |

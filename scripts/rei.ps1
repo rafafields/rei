@@ -12,6 +12,7 @@
   rei my-project other-project   # one or several projects by name
   rei -All            # every project in the list
   rei -List           # show the list and exit
+  rei -Add [<folder>] [<name>]   # add a project (default: the current folder)
   rei rei -DryRun     # print what would run, launch nothing
   rei -Config         # go to the folder Rei is installed in
   rei -Customize      # run the installer again to change colours, font, projects...
@@ -25,6 +26,7 @@ param(
     [string[]]$Name,
     [switch]$All,
     [switch]$List,
+    [switch]$Add,
     [switch]$DryRun,
     [switch]$Config,
     [Alias('Customise')][switch]$Customize,
@@ -59,6 +61,9 @@ if ($Help) {
     Write-Host '  rei <name> [<name>...]   open one or several projects by name'
     Write-Host '  rei -All                 open every project'
     Write-Host '  rei -List                list the projects and exit'
+    Write-Host '  rei -Add [<folder>] [<name>]'
+    Write-Host '                           add a project: the current folder if none is given,'
+    Write-Host '                           named after the folder unless you give a name'
     Write-Host '  rei <name> -DryRun       print what would run, open nothing'
     Write-Host ''
     Write-Host 'Manage Rei'
@@ -87,6 +92,31 @@ if ($Customize -or $Uninstall) {
     $extra = if ($DryRun) { @('--dry-run') } else { @() }
     & node (Join-Path $root 'installer\index.mjs') $flag @extra
     exit $LASTEXITCODE
+}
+
+if ($Add) {
+    # rei -Add [<folder>] [<name>]: the positional words arrive in $Name.
+    $words = @($Name | Where-Object { $_ })
+    if ($words.Count -gt 2) { Fail 'usage: rei -Add [<folder>] [<name>]' }
+    $target = if ($words.Count -ge 1) { $words[0] } else { (Get-Location).ProviderPath }
+    $projectName = if ($words.Count -eq 2) { $words[1] } else { $null }
+    # Relative to where you are, like any command.
+    $full = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($target)
+    if (-not (Test-Path -LiteralPath $full -PathType Container)) { Fail "folder not found: $full" }
+    . (Join-Path $PSScriptRoot 'common.ps1')
+    . (Join-Path $PSScriptRoot 'projects.ps1')
+    $cfgPath = Get-ReiConfigPath
+    $cfg = if (Test-Path -LiteralPath $cfgPath) {
+        try { Get-Content -LiteralPath $cfgPath -Raw -Encoding UTF8 | ConvertFrom-Json } catch { Fail "config is not valid JSON ($cfgPath): $($_.Exception.Message)" }
+    } else { [pscustomobject]@{ projects = @() } }
+    $r = Add-ReiProject $cfg $full $projectName
+    if ($r.Problem) { Fail $r.Problem }
+    if ($DryRun) { Write-Host "[dry-run] would add '$($r.Entry.name)' ($($r.Entry.path)) to $cfgPath"; return }
+    $dir = Split-Path -Parent $cfgPath
+    if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }
+    Write-ReiConfig $r.Config $cfgPath
+    Write-Host "rei: added '$($r.Entry.name)' ($($r.Entry.path)). Open it with: rei $($r.Entry.name)"
+    return
 }
 
 # --- config -----------------------------------------------------------------

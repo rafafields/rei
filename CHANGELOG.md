@@ -8,6 +8,7 @@ Changes that break files in your `config/` folder go under **Breaking**, with wh
 
 ### Added
 
+- `rei -Add [<folder>] [<name>]`: adds a project from the terminal, the current folder by default, named after it. Refuses a folder already in the list or a name already used, and keeps the rest of `config/projects.json`.
 - `layout.panes`: the column next to Claude Code is a stack of panes, from top to bottom: the Rei panel (`builtin:panel`), any program on `PATH` (lazygit, a system monitor...) and relative heights with `size`. A program that is not installed is left out without an error; `-DryRun` says which and why.
 - `config/layout.ps1`: replace the whole layout of a tab with your own `Get-ReiLayout`, built from the helpers in `scripts/layout.ps1`. If it fails, `rei` warns and uses the default layout.
 - rei-api 1: the contract between Rei and your files in `config/`, declared with a `# rei-api: 1` header. Files for another rei-api are not loaded, with a message. Files without the header count as rei-api 1, so existing widgets keep working.
