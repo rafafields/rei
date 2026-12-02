@@ -295,6 +295,6 @@ if ($DryRun) {
 Start-Process -FilePath $wt -ArgumentList $line
 
 # Windows Terminal sometimes creates the Rei window hidden, and every later rei would send its tabs
-# there. Show it if so (scripts/window.ps1). It is found by the title of the tab focused above.
-. (Join-Path $PSScriptRoot 'window.ps1')
-if ((Show-ReiWindow -Title "$kanji $($opened[0])" -Maximized $maximized) -gt 0) { Write-Host 'rei: the Rei window was hidden; it is shown again.' -ForegroundColor Yellow }
+# there. A background process shows it if so (scripts/window.ps1): it is found by the title of the
+# tab focused above, and rei does not wait for it.
+& (Join-Path $PSScriptRoot 'window.ps1') -Project $opened[0] -Restored:(-not $maximized) -Background
