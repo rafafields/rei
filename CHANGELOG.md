@@ -12,7 +12,7 @@ Changes that break files in your `config/` folder go under **Breaking**, with wh
 - `config/layout.ps1`: replace the whole layout of a tab with your own `Get-ReiLayout`, built from the helpers in `scripts/layout.ps1`. If it fails, `rei` warns and uses the default layout.
 - rei-api 1: the contract between Rei and your files in `config/`, declared with a `# rei-api: 1` header. Files for another rei-api are not loaded, with a message. Files without the header count as rei-api 1, so existing widgets keep working.
 - `docs/extending.md` (extension points and the rei-api 1 contract) and `docs/recipes/` (three panes in the column; the column below Claude Code).
-- `scripts/test.ps1`: runs the PowerShell tests in `tests/` (no dependencies) and the installer's tests.
+- `scripts/test.ps1`: runs the PowerShell tests in `tests/` (no dependencies) and the installer's tests. It also runs on GitHub Actions on a clean Windows with Windows PowerShell 5.1, on every push and pull request. See `docs/testing.md`.
 - Session log: sessions started by `rei` write `data/sessions/<session_id>.jsonl` with when each prompt, tool (and its duration), stop and notification happened, and the context window share and exact tokens after each answer (from the status line). Never prompts, answers or tool contents. Async hooks, so Claude never waits; your own hooks keep running. Logs older than 30 days are deleted. Off with `"sessionLog": false`. See `docs/session-log.md`.
 
 - README: how to paste a screenshot into Claude Code (`Win+Shift+S`, then `Alt+V`), and why `Ctrl+V` only pastes text.

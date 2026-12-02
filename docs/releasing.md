@@ -17,10 +17,10 @@ How a version of Rei is made. Rei is used every day from `main`, so a version is
 
 ## Checklist
 
-1. Tests pass: `npm test` (installer). When `scripts/test.ps1` exists, it replaces this step and also runs in CI.
+1. Tests pass: `scripts\test.ps1` locally, and the `test` workflow is green on GitHub Actions for the commit being released ([testing.md](testing.md)).
 2. `rei <project> -DryRun` and `scripts\panel.ps1 -Name <project> -TestSection <name>` for every built-in section print no errors.
-3. Clean install in Windows Sandbox (see below).
-4. Upgrade from the previous version in Windows Sandbox: install the previous tag, then `git checkout` the new one and check that Rei still opens with the same `config/`. (`rei -Update` will do this once it exists.)
+3. Reinstall on your machine: `rei -Uninstall`, then install again from a fresh clone of the commit being released, and open a project. It checks the installer, the profile block and the Windows Terminal fragment, not missing dependencies (your machine already has them). When someone else installs Rei, also do a clean install in Windows Sandbox (see below).
+4. Upgrade from the previous version: check out the previous tag, open Rei, check out the new one and check that Rei still opens with the same `config/`. (`rei -Update` will do this once it exists.)
 5. `CHANGELOG.md`: move `[Unreleased]` to the new version with today's date, and update the links at the bottom.
 6. `package.json`: set `version`. Check `rei -Version`.
 7. Commit (`Release vX.Y.Z`), merge into `main`, then tag and push:
@@ -33,9 +33,9 @@ How a version of Rei is made. Rei is used every day from `main`, so a version is
    gh release create vX.Y.Z --title "Rei vX.Y.Z" --notes-file <notes.md>
    ```
 
-## Windows Sandbox
+## Windows Sandbox (optional)
 
-Windows Sandbox is a clean, throwaway Windows (Windows 10/11 Pro or Enterprise; enable it in *Turn Windows features on or off*). It has no fonts, no PowerShell profile, no Node, no Git and no Claude Code, which is the point: it shows what a new user meets.
+Windows Sandbox is a clean, throwaway Windows (Windows 10/11 Pro or Enterprise; enable it as administrator with `Enable-WindowsOptionalFeature -Online -FeatureName Containers-DisposableClientVM -All` and restart). `git clone C:\rei-src` only copies committed work: commit to the branch first. Claude Code needs a login inside the sandbox every time; to check only the layout, a `claude.cmd` that just opens `cmd` is enough, since `rei` only checks that `claude` exists. It has no fonts, no PowerShell profile, no Node, no Git and no Claude Code, which is the point: it shows what a new user meets.
 
 `tools/sandbox/rei.wsb` opens a sandbox with this repository mapped read-only at `C:\rei-src`. Edit the `HostFolder` path if your clone is not in `C:\code\rei`, then double-click the file. Inside:
 

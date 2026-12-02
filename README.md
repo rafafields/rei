@@ -1,5 +1,7 @@
 # Rei (零)
 
+[![test](https://github.com/rafafields/rei/actions/workflows/test.yml/badge.svg)](https://github.com/rafafields/rei/actions/workflows/test.yml)
+
 A terminal workspace for [Claude Code](https://claude.com/claude-code) on Windows, built on [Windows Terminal](https://aka.ms/terminal).
 
 One command opens each project as a tab of one Windows Terminal window, named after the project. Inside every tab:
