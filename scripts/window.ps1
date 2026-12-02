@@ -12,8 +12,8 @@
 # rei.ps1 runs `window.ps1 -Title <tab title> -Background`, which starts this file again in a new
 # process with no console and returns at once: the check can take seconds and the C# below takes a
 # moment to compile, so `rei` does not wait for it. That process cannot print, so a window it had to
-# show is logged to data/window.log. Without -Background the check runs now; without -Title the
-# file only defines its functions.
+# show, or could not find, is logged to data/window.log. Without -Background the check runs now;
+# without -Title the file only defines its functions.
 param([string]$Title, [switch]$NotMaximized, [switch]$Background)
 
 function Initialize-ReiWindowApi {
@@ -67,9 +67,9 @@ $script:ReiWindowWaitMs = 4000
 $script:ReiWindowGraceMs = 1500
 
 # Waits for a window titled $Title (the tab rei has just focused). Shows (maximised if $Maximized) and
-# brings to the front any that stays hidden for the grace period. Returns how many windows it had to
-# show (Shown) and how many of those ended up in front (InFront); never throws, rei has already
-# launched.
+# brings to the front any that stays hidden for the grace period. Returns how many windows had the
+# title (Found), how many it had to show (Shown), how many of those ended up in front (InFront), and
+# the message of anything that failed (Error); never throws, rei has already launched.
 function Restore-HiddenReiWindow([Parameter(Mandatory)][string]$Title, [Parameter(Mandatory)][bool]$Maximized) {
     try {
         Initialize-ReiWindowApi
@@ -92,12 +92,12 @@ function Restore-HiddenReiWindow([Parameter(Mandatory)][string]$Title, [Paramete
                     [void][ReiWindowApi]::ShowWindow($h, $(if ($Maximized) { 3 } else { 5 }))   # SW_SHOWMAXIMIZED / SW_SHOW
                     if ([ReiWindowApi]::BringToFront($h)) { $inFront++ }
                 }
-                return [pscustomobject]@{ Shown = $toShow.Count; InFront = $inFront }
+                return [pscustomobject]@{ Found = $windows.Count; Shown = $toShow.Count; InFront = $inFront; Error = $null }
             }
             Start-Sleep -Milliseconds 250
         } while ($stillWaiting -or [DateTime]::UtcNow -lt $deadline)   # a hidden window gets its whole grace period
-        [pscustomobject]@{ Shown = 0; InFront = 0 }
-    } catch { [pscustomobject]@{ Shown = 0; InFront = 0 } }
+        [pscustomobject]@{ Found = 0; Shown = 0; InFront = 0; Error = $null }
+    } catch { [pscustomobject]@{ Found = 0; Shown = 0; InFront = 0; Error = $_.Exception.Message } }
 }
 
 # No console window for the background process: with none, Windows Terminal (when it is the default
@@ -113,13 +113,21 @@ if ($Title -and $Background) {
         [void][System.Diagnostics.Process]::Start($psi)
     } catch { }
 } elseif ($Title) {
+    # A visible window, the usual case, is not logged. A window not found is: the check relies on Windows
+    # Terminal titling a hidden window like a shown one, and if it does not, this is how it would show.
     $result = Restore-HiddenReiWindow -Title $Title -Maximized (-not $NotMaximized)
-    if ($result.Shown -gt 0) {
+    $what = $null
+    if ($result.Error) { $what = 'the check failed: ' + $result.Error }
+    elseif ($result.Shown -gt 0) {
+        $what = 'was hidden; it is shown again, ' + $(if ($result.InFront -eq $result.Shown) { 'in front' } else { 'but Windows kept it behind the active window' })
+    } elseif ($result.Found -eq 0) {
+        $what = 'not found within {0} s, so not checked' -f ($script:ReiWindowWaitMs / 1000)
+    }
+    if ($what) {
         try {
             $dir = Join-Path (Split-Path -Parent $PSScriptRoot) 'data'
             if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }
-            $where = $(if ($result.InFront -eq $result.Shown) { 'in front' } else { 'but Windows kept it behind the active window' })
-            $line = '{0:yyyy-MM-ddTHH:mm:ss} the Rei window ({1}) was hidden; it is shown again, {2}' -f (Get-Date), $Title, $where
+            $line = '{0:yyyy-MM-ddTHH:mm:ss} the Rei window ({1}) {2}' -f (Get-Date), $Title, $what
             Add-Content -LiteralPath (Join-Path $dir 'window.log') -Value $line -Encoding UTF8
         } catch { }
     }
