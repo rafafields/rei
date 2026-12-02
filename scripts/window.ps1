@@ -28,7 +28,14 @@ public static class ReiWindowApi {
     [DllImport("user32.dll")] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
-    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
+    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+    // Shows a hidden window: maximised, or else as it was. A window sent to the notification area was
+    // minimised before Windows Terminal hid it, and SW_SHOW would leave it minimised (on the taskbar
+    // only), so a minimised one is restored; any other is shown as it is, keeping a maximised one so.
+    public static void Show(IntPtr h, bool maximized) {
+        ShowWindow(h, maximized ? 3 : (IsIconic(h) ? 9 : 5));   // SW_SHOWMAXIMIZED, SW_RESTORE, SW_SHOW
+    }
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     // Puts the window in front and returns whether it got there. Windows may refuse this to a process
@@ -102,7 +109,7 @@ function Restore-HiddenReiWindow([Parameter(Mandatory)][string]$Title, [Paramete
             if ($step.Status -eq 'done') {
                 $inFront = 0
                 foreach ($h in $step.Show) {
-                    [void][ReiWindowApi]::ShowWindow($h, $(if ($Maximized) { 3 } else { 5 }))   # SW_SHOWMAXIMIZED / SW_SHOW
+                    [ReiWindowApi]::Show($h, $Maximized)
                     if ([ReiWindowApi]::BringToFront($h)) { $inFront++ }
                 }
                 return [pscustomobject]@{ Found = $windows.Count; Shown = @($step.Show).Count; InFront = $inFront; Error = $null }
