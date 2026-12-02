@@ -12,7 +12,7 @@ Rei is a **core** (the repository, replaced by updates) and the user's **layer**
 |---|---|
 | Colours / palette | `rei -Customize` (main and secondary colour; it writes the Windows Terminal fragment and `colors` in `config/projects.json`), or `colors` in `config/projects.json` by hand for the panel and status line. Every non-neutral colour is a shade of red unless the user says otherwise. Changing the defaults in `theme/rei.json` and `scripts/common.ps1` is work on Rei itself, not a customisation. |
 | What the panel shows | Add or edit a **section** in `config/widgets/` (with the `# rei-api: 1` header) and list it in `panel.sections`. Read `docs/sections.md` first and follow its rules. Never edit `scripts/panel.ps1` or `scripts/sections.ps1` for this. |
-| Panes next to Claude Code (lazygit, a monitor...) | `layout.panes` in `config/projects.json` (see `docs/launcher.md` and `docs/recipes/`). |
+| Panes next to Claude Code (lazygit, a monitor...) | `layout.panes` in `config/projects.json` (see `docs/launcher.md`, `docs/catalog.md` and `docs/recipes/`). External programs Rei knows: `catalog/panes.json`. |
 | The layout itself (panel below, other arrangements) | `config/layout.ps1` with `# rei-api: 1` and `Get-ReiLayout` (see `docs/extending.md`). Never edit `scripts/layout.ps1` or `scripts/rei.ps1` for this. |
 | Status line segments | `scripts/statusline.ps1` (core: no extension point yet; note it in `config/CUSTOMISED.md`). |
 | Layout ratio, projects, panel options | `config/projects.json` (see `docs/launcher.md`) |

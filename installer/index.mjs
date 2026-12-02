@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { checkRequirements, isCheckout, powershell, profilePath } from './lib/system.mjs';
+import { checkRequirements, isCheckout, onPath, powershell, profilePath } from './lib/system.mjs';
+import { readCatalog, catalogIdsIn, mergeCatalogPanes } from './lib/catalog.mjs';
 import { readConfig, buildConfig, writeConfig } from './lib/config.mjs';
 import { uninstallBlock, hasBlock, installScript } from './lib/profile.mjs';
 import { DEFAULT_PRIMARY, makeMapper, normaliseHex, panelColors, swatch } from './lib/palette.mjs';
@@ -93,7 +94,7 @@ async function main() {
   const prevTheme = existing?.theme ?? {};
   // Every answer lives in `st`, so going back shows the previous answer as the default.
   const st = {
-    projects: null, primary: null, secondary: null, font: null, bar: null,
+    projects: null, primary: null, secondary: null, font: null, bar: null, column: null,
     opts: { ratio: existing?.layout?.claudeRatio ?? 0.75, system: existing?.panel?.system !== false, statusLine: existing?.statusLine !== false },
   };
 
@@ -159,17 +160,44 @@ async function main() {
         options: [{ value: 'system', label: 'Memory and disk in the panel' }, { value: 'statusLine', label: 'Rei status line in Claude Code' }] }));
       st.opts = { ratio: r, system: feats.includes('system'), statusLine: feats.includes('statusLine') };
     },
-    // 6. progress bar
+    // 6. the column: programs from the catalog (none by default; Rei installs nothing on its own)
+    async () => {
+      const catalog = readCatalog(repo);
+      if (!catalog.length) return;
+      const installed = (c) => !!onPath(c.command[0]);
+      const selected = cancelled(await p.multiselect({
+        message: 'Column next to Claude Code: add programs from the catalog? (none selected = the Rei panel alone)',
+        required: false,
+        initialValues: st.column?.selected ?? catalogIdsIn(existing?.layout?.panes),
+        options: catalog.map((c) => ({ value: c.id, label: `${c.name} (${c.category})`, hint: installed(c) ? 'installed' : c.description })),
+      }));
+      const missing = catalog.filter((c) => selected.includes(c.id) && !installed(c));
+      let install = [];
+      if (missing.length) {
+        const names = missing.map((c) => c.name).join(', ');
+        if (hasWinget()) {
+          if (cancelled(await p.confirm({ message: `Not installed: ${names}. Install with winget?`, initialValue: true }))) install = missing;
+        } else {
+          const urls = missing.map((c) => `  ${c.url}`).join('\n');
+          p.log.warn(`Not installed: ${names}. Until you install ${missing.length > 1 ? 'them' : 'it'}, rei leaves ${missing.length > 1 ? 'those panes' : 'that pane'} out.\n${urls}`);
+        }
+      }
+      st.column = { selected, install, panes: mergeCatalogPanes(existing?.layout?.panes, selected, catalog) };
+    },
+    // 7. progress bar
     async () => {
       st.bar = cancelled(await p.select({ message: 'Progress bar style (panel and status line)', initialValue: st.bar ?? (['/', '|'].includes(existing?.bar) ? existing.bar : 'block'), options: [
         { value: 'block', label: '██████░░░░ 60%  (blocks)' }, { value: '|', label: '||||||.... 60%' }, { value: '/', label: '//////.... 60%' }] }));
     },
-    // 7. summary
+    // 8. summary
     async () => {
+      const col = st.column;
       const plan = [
         `Write ${path.join(repo, 'config', 'projects.json')} (${st.projects.length} project(s))`,
         `Write the Windows Terminal profiles and colour scheme "Rei" to ${fragmentFile()}${st.font.family || st.font.size ? ' (with your font)' : ''}`,
         ...(st.font.install ? [`Install the font ${st.font.install.family} with winget`] : []),
+        ...(col && col.panes !== undefined ? [`Column next to Claude Code: ${col.panes === null ? 'the Rei panel alone' : col.panes.map((e) => (typeof e === 'string' ? e : e.command)).join(', ')}`] : []),
+        ...(col?.install ?? []).map((c) => `Install ${c.name} with winget (${c.winget})`),
         `${hasBlock(profilePath() || '') ? 'Update' : 'Add'} the rei function in your PowerShell profile`,
       ];
       p.note(plan.map((l) => `• ${l}`).join('\n'), DRY ? 'Would do (dry run)' : 'About to do');
@@ -187,24 +215,28 @@ async function main() {
     }
   }
 
-  // 8. apply
-  const { projects, mapper, font, opts, bar, secondary } = st;
+  // 9. apply
+  const { projects, mapper, font, opts, bar, secondary, column } = st;
   if (font.install) {
     p.log.step(`Installing ${font.install.family} with winget`);
     if (!wingetInstall(font.install.winget)) p.log.warn('winget could not install the font. The profile still uses it; install it by hand and restart Windows Terminal.');
+  }
+  for (const c of column?.install ?? []) {
+    p.log.step(`Installing ${c.name} with winget`);
+    if (!wingetInstall(c.winget)) p.log.warn(`winget could not install ${c.name}. rei leaves its pane out until it is installed: winget install --id ${c.winget} --exact`);
   }
   const s = p.spinner();
   s.start('Applying');
   const customTheme = mapper.primary !== DEFAULT_PRIMARY || !!secondary || !!font.family || !!font.size;
   const theme = customTheme ? { primary: mapper.primary, ...(secondary ? { secondary } : {}), ...(font.family || font.size ? { font: { ...(font.family ? { family: font.family } : {}), ...(font.size ? { size: font.size } : {}) } } : {}) } : null;
-  writeConfig(repo, buildConfig(existing, { projects, ...opts, bar, colors: customTheme ? panelColors(mapper) : null, theme }));
+  writeConfig(repo, buildConfig(existing, { projects, ...opts, bar, colors: customTheme ? panelColors(mapper) : null, theme, panes: column?.panes }));
   writeFragment(repo, mapper, { family: font.family, size: font.size });
   const ps = powershell(['-File', installScript(repo)]);
   s.stop(ps.status === 0 ? 'Done' : 'Finished with a profile error');
   if (ps.status !== 0) p.log.error((ps.stderr || ps.stdout).trim());
   p.log.info('If Windows Terminal is open, close it completely and open it again so it loads the Rei profile.');
 
-  // 9. Claude Code
+  // 10. Claude Code
   p.log.success('Open a new PowerShell window and run: rei');
   const open = await p.confirm({ message: 'Open Claude Code to set up the panel for you? It asks what you want to see and builds it (checked and reversible).', initialValue: true });
   if (open === true) launchClaude(repo);

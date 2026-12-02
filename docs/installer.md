@@ -21,10 +21,11 @@ node installer/index.mjs --claude    # only open Claude Code to customise the pa
 4. Asks for the **main colour** (a list or any hex code) and, if you want, **secondary colours**. Every non-neutral colour of the theme is rotated to your hue (the neon green of diffs stays) and text colours keep a 4.5:1 contrast. A too-dark colour is lifted and the installer tells you.
 5. Asks for the **font** (and size). **JetBrains Mono Nerd Font is Rei's font**: it comes first and is selected unless you already chose another one. If it is not installed, the installer offers to install it with `winget` (`DEVCOM.JetBrainsMonoNerdFont`). You can also keep Windows Terminal's default, pick Cascadia Code or Consolas (they ship with Windows), or type any other name.
 6. Optionally asks for the layout ratio, memory and disk in the panel and the status line.
-7. Shows a summary and asks for confirmation before touching anything.
-8. Writes the Windows Terminal fragment (profile and colour scheme "Rei", with your colours and font) to `%LOCALAPPDATA%\Microsoft\Windows Terminal\Fragments\rei\rei.json`. Your `settings.json` is not touched. Restart Windows Terminal afterwards.
-9. Runs `scripts/install.ps1` to add the `rei` function to your PowerShell profile (it also handles `rei -Config`).
-10. Asks whether to open Claude Code in the repo (on by default), with one instruction: follow [customise-with-claude.md](customise-with-claude.md). Claude asks what you want to see in the panel, says what each section will read before writing it, creates it in `config/widgets/`, validates it with `-TestSection` and lists what it changed and how to undo it. See [sections.md](sections.md) for the rules it follows.
+7. Asks which programs from the [catalog](catalog.md) go in the column next to Claude Code (lazygit, bottom...). None is selected by default: the column is the Rei panel alone. The ones you pick go on top of the panel; if one is not installed, it offers to install it with `winget`, and never installs anything without asking. Programs you added to `layout.panes` by hand, and the sizes you set, are kept.
+8. Shows a summary and asks for confirmation before touching anything.
+9. Writes the Windows Terminal fragment (profile and colour scheme "Rei", with your colours and font) to `%LOCALAPPDATA%\Microsoft\Windows Terminal\Fragments\rei\rei.json`. Your `settings.json` is not touched. Restart Windows Terminal afterwards.
+10. Runs `scripts/install.ps1` to add the `rei` function to your PowerShell profile (it also handles `rei -Config`).
+11. Asks whether to open Claude Code in the repo (on by default), with one instruction: follow [customise-with-claude.md](customise-with-claude.md). Claude asks what you want to see in the panel, says what each section will read before writing it, creates it in `config/widgets/`, validates it with `-TestSection` and lists what it changed and how to undo it. See [sections.md](sections.md) for the rules it follows.
 
 Running it again changes options without duplicating anything: the fragment is overwritten and the profile block is replaced between its markers.
 
@@ -34,4 +35,4 @@ Running it again changes options without duplicating anything: the fragment is o
 
 ## Tests
 
-`npm test` runs the pure parts (colour maths, config merge, fragment building).
+`npm test` runs the pure parts (colour maths, config merge, fragment building, catalog choice).

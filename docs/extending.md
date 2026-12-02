@@ -12,7 +12,7 @@ Each place where your layer plugs into the core is an **extension point**. Chang
 | What | Where | Docs |
 |---|---|---|
 | Projects, ratio, panel options, colours | `config/projects.json` | [launcher.md](launcher.md) |
-| Panes in the column next to Claude Code | `layout.panes` in `config/projects.json` | [launcher.md](launcher.md#layout), [recipes](recipes/README.md) |
+| Panes in the column next to Claude Code | `layout.panes` in `config/projects.json` | [launcher.md](launcher.md#layout), [catalog](catalog.md), [recipes](recipes/README.md) |
 | The whole layout of a tab | `config/layout.ps1` | below |
 | Panel sections | `config/widgets/<name>.ps1` | [sections.md](sections.md) |
 | Colours of the panel and status line | `colors` in `config/projects.json` | [launcher.md](launcher.md) |

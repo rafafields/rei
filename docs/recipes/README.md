@@ -9,12 +9,7 @@ Small, tested changes to Rei that live in your `config/` folder, so updates neve
 
 ## Three panes in the column
 
-`layout.panes` lists the panes from top to bottom. `size` is relative: with sizes 2, 1 and 1, lazygit gets half of the column. A program that is not installed (here `lazygit` or `btm`) is left out without an error, so the same config works on a machine that lacks it. `rei <project> -DryRun` says which panes it skipped and why.
-
-```powershell
-winget install JesseDuffield.lazygit
-winget install Clement.bottom      # btm
-```
+`layout.panes` lists the panes from top to bottom. `size` is relative: with sizes 2, 1 and 1, lazygit gets half of the column. Both programs come from the [catalog](../catalog.md): `catalog:lazygit` brings its default size (2), and `btm` sets its own. A program that is not installed is left out without an error, so the same config works on a machine that lacks it. `rei <project> -DryRun` says which panes it skipped and how to install them; `rei -Catalog` lists them all.
 
 ## Panel below
 

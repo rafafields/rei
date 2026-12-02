@@ -48,7 +48,7 @@ Everything except `projects` is optional.
 | `projects[].check` | none | Command the panel runs when you press `c`. |
 | `projects[].dev` | auto | Force "development project" on or off. Auto-detected from `package.json`, `pyproject.toml`, `go.mod`, `Cargo.toml`, `*.csproj` and similar files. |
 | `layout.claudeRatio` | `0.75` | Share of the tab for Claude Code (0.3 to 0.9). The column of panes gets the rest. |
-| `layout.panes` | `["builtin:panel"]` | The column next to Claude Code, from top to bottom. Each entry is `"builtin:panel"` (the Rei panel), the name of a program on `PATH` (`"lazygit"`), or `{ "command": ["btm", "--basic"], "size": 2 }` with arguments and a relative height. A program that is not installed is left out without an error. `[]` = no column. See [recipes](recipes/README.md). |
+| `layout.panes` | `["builtin:panel"]` | The column next to Claude Code, from top to bottom. Each entry is `"builtin:panel"` (the Rei panel), a program from the [catalog](catalog.md) (`"catalog:lazygit"`), the name of a program on `PATH` (`"lazygit"`), or `{ "command": ["btm", "--basic"], "size": 2 }` with arguments and a relative height. A program that is not installed is left out without an error. `[]` = no column. See [recipes](recipes/README.md). |
 | `layout.maximized` | `true` | `false` opens the window at Windows Terminal's default size instead of maximized. |
 | `special` | none | Older form, still read when there is no `layout.panes`: an array runs that command instead of the panel, `false` means no column. |
 | `statusLine` | `true` | `false` stops `rei` from passing its status line to Claude Code. |
