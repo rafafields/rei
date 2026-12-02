@@ -7,9 +7,6 @@ $scripts = (Resolve-Path (Join-Path $PSScriptRoot '..\scripts')).Path
 
 $t0 = [DateTime]'2026-12-02T10:00:00'
 function New-Window([int]$Handle, [bool]$Visible) { [pscustomobject]@{ Handle = [IntPtr]$Handle; Visible = $Visible } }
-function New-Result([int]$Found, [int]$Shown, [int]$InFront, [string]$Message) {
-    [pscustomobject]@{ Found = $Found; Shown = $Shown; InFront = $InFront; Error = $(if ($Message) { $Message } else { $null }) }
-}
 
 Test 'step: no window yet, look again' {
     $r = Get-ReiWindowStep @() @{} $t0 1500
@@ -72,23 +69,23 @@ Test 'step: a visible window next to a hidden one in its grace period, still wai
 
 $title = 'X rei'
 Test 'log: a visible window is not logged' {
-    Assert-Null (Get-ReiWindowLogLine (New-Result 1 0 0) $title $t0) 'nothing to log'
+    Assert-Null (Get-ReiWindowLogLine (New-ReiWindowResult -Found 1) $title $t0) 'nothing to log'
 }
 
 Test 'log: a window shown and in front' {
-    Assert-Equal '2026-12-02T10:00:00 the Rei window (X rei) was hidden (the startup bug, or sent to the notification area); it is shown again, in front' (Get-ReiWindowLogLine (New-Result 1 1 1) $title $t0) 'the line'
+    Assert-Equal '2026-12-02T10:00:00 the Rei window (X rei) was hidden (the startup bug, or sent to the notification area); it is shown again, in front' (Get-ReiWindowLogLine (New-ReiWindowResult -Found 1 -Shown 1 -InFront 1) $title $t0) 'the line'
 }
 
 Test 'log: a window shown but kept behind' {
-    Assert-Match 'shown again, but Windows kept it behind the active window$' (Get-ReiWindowLogLine (New-Result 1 1 0) $title $t0) 'says it is behind'
+    Assert-Match 'shown again, but Windows kept it behind the active window$' (Get-ReiWindowLogLine (New-ReiWindowResult -Found 1 -Shown 1) $title $t0) 'says it is behind'
 }
 
 Test 'log: no window found' {
-    Assert-Equal '2026-12-02T10:00:00 the Rei window (X rei) not found within 4 s, so not checked' (Get-ReiWindowLogLine (New-Result 0 0 0) $title $t0) 'the line'
+    Assert-Equal '2026-12-02T10:00:00 the Rei window (X rei) not found within 4 s, so not checked' (Get-ReiWindowLogLine (New-ReiWindowResult) $title $t0) 'the line'
 }
 
 Test 'log: a failed check says why, even if nothing was found' {
-    Assert-Match 'the check failed: Add-Type failed$' (Get-ReiWindowLogLine (New-Result 0 0 0 'Add-Type failed') $title $t0) 'the error'
+    Assert-Match 'the check failed: Add-Type failed$' (Get-ReiWindowLogLine (New-ReiWindowResult -Message 'Add-Type failed') $title $t0) 'the error'
 }
 
 Test 'argument: quoted, with backslashes doubled only where they count' {

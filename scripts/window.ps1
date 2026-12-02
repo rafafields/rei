@@ -94,10 +94,16 @@ function Get-ReiWindowStep($Windows, [hashtable]$HiddenSince, [DateTime]$Now, [i
     [pscustomobject]@{ Status = 'done'; Show = $show }
 }
 
+# What a check found and did, as Restore-HiddenReiWindow returns it and Get-ReiWindowLogLine reads it:
+# how many windows had the title (Found), how many it had to show (Shown), how many of those ended up
+# in front (InFront), and the message of anything that failed (Error, $null if nothing did).
+function New-ReiWindowResult([int]$Found = 0, [int]$Shown = 0, [int]$InFront = 0, [string]$Message) {
+    [pscustomobject]@{ Found = $Found; Shown = $Shown; InFront = $InFront; Error = $(if ($Message) { $Message } else { $null }) }
+}
+
 # Waits for a window titled $Title (the tab rei has just focused). Shows (maximised if $Maximized) and
-# brings to the front any that stays hidden for the grace period. Returns how many windows had the
-# title (Found), how many it had to show (Shown), how many of those ended up in front (InFront), and
-# the message of anything that failed (Error); never throws, rei has already launched.
+# brings to the front any that stays hidden for the grace period. Returns a New-ReiWindowResult; never
+# throws, rei has already launched.
 function Restore-HiddenReiWindow([Parameter(Mandatory)][string]$Title, [Parameter(Mandatory)][bool]$Maximized) {
     try {
         Initialize-ReiWindowApi
@@ -112,12 +118,12 @@ function Restore-HiddenReiWindow([Parameter(Mandatory)][string]$Title, [Paramete
                     [ReiWindowApi]::Show($h, $Maximized)
                     if ([ReiWindowApi]::BringToFront($h)) { $inFront++ }
                 }
-                return [pscustomobject]@{ Found = $windows.Count; Shown = @($step.Show).Count; InFront = $inFront; Error = $null }
+                return New-ReiWindowResult -Found $windows.Count -Shown (@($step.Show).Count) -InFront $inFront
             }
             Start-Sleep -Milliseconds 250
         } while ($step.Status -eq 'grace' -or [DateTime]::UtcNow -lt $deadline)   # a hidden window gets its whole grace period
-        [pscustomobject]@{ Found = 0; Shown = 0; InFront = 0; Error = $null }
-    } catch { [pscustomobject]@{ Found = 0; Shown = 0; InFront = 0; Error = $_.Exception.Message } }
+        New-ReiWindowResult
+    } catch { New-ReiWindowResult -Message $_.Exception.Message }
 }
 
 # What data/window.log says about a check (the result of Restore-HiddenReiWindow), or $null for
