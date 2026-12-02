@@ -28,7 +28,7 @@ Changes that break files in your `config/` folder go under **Breaking**, with wh
 
 ### Fixed
 
-- `rei` did nothing when Windows Terminal had created the Rei window hidden: every later `rei` sent its tabs to that invisible window. It happened right after running the installer and could not be reproduced on purpose. Now, after launching, a background process (so `rei` does not wait) shows the Rei window if it is hidden and notes it in `data/window.log` (`scripts/window.ps1`).
+- `rei` did nothing when Windows Terminal had created the Rei window hidden: every later `rei` sent its tabs to that invisible window. It happened right after running the installer and could not be reproduced on purpose. Now, after launching, a background process (so `rei` does not wait) shows the Rei window if it is hidden and notes it in `data/window.log` (`scripts/window.ps1`). This also brings back a Rei window you sent to the notification area (Windows Terminal's `minimizeToNotificationArea`). `data/window.log` also notes when no Rei window was found to check.
 - Installer: `npx github:rafafields/rei` installed Rei into npx's cache (the package has `scripts/rei.ps1`, so it passed for a checkout). The profile then pointed at a temporary folder, apart from any clone you already had. Now only a folder that git manages counts as a checkout; under npx the installer asks where to install (default `C:/code/rei`) and uses the clone there if there is one.
 
 ## [0.1.0] - 2026-12-01
