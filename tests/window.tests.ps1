@@ -53,6 +53,15 @@ Test 'step: hidden at first, then visible, left alone' {
     Assert-Equal 0 @($r.Show).Count 'nothing to show'
 }
 
+Test 'step: hidden, visible, then hidden again: a new grace period' {
+    $since = @{}
+    [void](Get-ReiWindowStep @(New-Window 1 $false) $since $t0 1500)
+    [void](Get-ReiWindowStep @(New-Window 1 $true) $since $t0.AddMilliseconds(500) 1500)
+    $r = Get-ReiWindowStep @(New-Window 1 $false) $since $t0.AddMilliseconds(1600) 1500
+    Assert-Equal 'grace' $r.Status 'not shown: hidden again only just now'
+    Assert-Equal $t0.AddMilliseconds(1600) $since[[IntPtr]1] 'counted from when it was hidden again'
+}
+
 Test 'step: a hidden window in its grace period holds back one that is due' {
     $since = @{ ([IntPtr]1) = $t0 }
     $r = Get-ReiWindowStep @((New-Window 1 $false), (New-Window 2 $false)) $since $t0.AddMilliseconds(2000) 1500

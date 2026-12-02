@@ -78,14 +78,15 @@ $script:ReiWindowGraceMs = 1500
 # updated. Status is 'none' (no window yet: look again until the wait is over), 'grace' (a hidden
 # window not yet hidden for $GraceMs: look again, whatever the wait) or 'done', with Show the handles
 # to show: those hidden for the whole grace period. A window hidden once and then visible is left
-# alone. Pure apart from $HiddenSince, so tests/window.tests.ps1 can run it without a screen.
+# alone, and forgotten: if it is hidden again, its grace period starts over. Pure apart from
+# $HiddenSince, so tests/window.tests.ps1 can run it without a screen.
 function Get-ReiWindowStep($Windows, [hashtable]$HiddenSince, [DateTime]$Now, [int]$GraceMs) {
     $Windows = @($Windows)
     if ($Windows.Count -eq 0) { return [pscustomobject]@{ Status = 'none'; Show = @() } }
     $show = @()
     $grace = $false
     foreach ($w in $Windows) {
-        if ($w.Visible) { continue }
+        if ($w.Visible) { $HiddenSince.Remove($w.Handle); continue }
         if (-not $HiddenSince.ContainsKey($w.Handle)) { $HiddenSince[$w.Handle] = $Now }
         if (($Now - $HiddenSince[$w.Handle]).TotalMilliseconds -ge $GraceMs) { $show += $w.Handle }
         else { $grace = $true }
