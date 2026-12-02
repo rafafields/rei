@@ -9,12 +9,12 @@
 # and the project name. Matching that exact title, not only the kanji, leaves alone other windows
 # that happen to have a tab titled with the kanji.
 #
-# rei.ps1 runs `window.ps1 -Project <name> -Background`, which starts this file again in a new
+# rei.ps1 runs `window.ps1 -Title <tab title> -Background`, which starts this file again in a new
 # process with no console and returns at once: the check can take seconds and the C# below takes a
 # moment to compile, so `rei` does not wait for it. That process cannot print, so a window it had to
-# show is logged to data/window.log. Without -Background the check runs now; without -Project the
+# show is logged to data/window.log. Without -Background the check runs now; without -Title the
 # file only defines its functions.
-param([string]$Project, [switch]$Restored, [switch]$Background)
+param([string]$Title, [switch]$Restored, [switch]$Background)
 
 function Initialize-ReiWindowApi {
     if ('ReiWindowApi' -as [type]) { return }
@@ -102,25 +102,24 @@ function Restore-HiddenReiWindow([Parameter(Mandatory)][string]$Title, [Paramete
 
 # No console window for the background process: with none, Windows Terminal (when it is the default
 # terminal) has no window to open for it.
-if ($Project -and $Background) {
+if ($Title -and $Background) {
     try {
         $psi = New-Object System.Diagnostics.ProcessStartInfo
         $psi.FileName = Join-Path $PSHOME 'powershell.exe'
-        $psi.Arguments = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{0}" -Project "{1}"{2}' -f
-            (Join-Path $PSScriptRoot 'window.ps1'), ($Project -replace '"', '\"'), $(if ($Restored) { ' -Restored' } else { '' })
+        $psi.Arguments = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{0}" -Title "{1}"{2}' -f
+            (Join-Path $PSScriptRoot 'window.ps1'), ($Title -replace '"', '\"'), $(if ($Restored) { ' -Restored' } else { '' })
         $psi.UseShellExecute = $false
         $psi.CreateNoWindow = $true
         [void][System.Diagnostics.Process]::Start($psi)
     } catch { }
-} elseif ($Project) {
-    $title = [string][char]0x96F6 + ' ' + $Project
-    $result = Restore-HiddenReiWindow -Title $title -Maximized (-not $Restored)
+} elseif ($Title) {
+    $result = Restore-HiddenReiWindow -Title $Title -Maximized (-not $Restored)
     if ($result.Shown -gt 0) {
         try {
             $dir = Join-Path (Split-Path -Parent $PSScriptRoot) 'data'
             if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }
             $where = $(if ($result.InFront -eq $result.Shown) { 'in front' } else { 'but Windows kept it behind the active window' })
-            $line = '{0:yyyy-MM-ddTHH:mm:ss} the Rei window ({1}) was hidden; it is shown again, {2}' -f (Get-Date), $Project, $where
+            $line = '{0:yyyy-MM-ddTHH:mm:ss} the Rei window ({1}) was hidden; it is shown again, {2}' -f (Get-Date), $Title, $where
             Add-Content -LiteralPath (Join-Path $dir 'window.log') -Value $line -Encoding UTF8
         } catch { }
     }

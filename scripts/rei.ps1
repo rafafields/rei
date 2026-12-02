@@ -278,6 +278,7 @@ foreach ($p in $selected) {
     }
     if (-not $tabCommands) { $tabCommands = @(& $coreLayout $ctx) }
     foreach ($c in $tabCommands) { $commands.Add([string]$c) }
+    if ($opened.Count -eq 0) { $focusedTitle = $ctx.Title }   # the tab focused at the end
     $opened.Add($p.name)
 }
 if ($commands.Count -eq 0) { Fail 'nothing to open.' }
@@ -297,4 +298,4 @@ Start-Process -FilePath $wt -ArgumentList $line
 # Windows Terminal sometimes creates the Rei window hidden, and every later rei would send its tabs
 # there. A background process shows it if so (scripts/window.ps1): it is found by the title of the
 # tab focused above, and rei does not wait for it.
-& (Join-Path $PSScriptRoot 'window.ps1') -Project $opened[0] -Restored:(-not $maximized) -Background
+& (Join-Path $PSScriptRoot 'window.ps1') -Title $focusedTitle -Restored:(-not $maximized) -Background
