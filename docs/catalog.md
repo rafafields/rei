@@ -8,7 +8,7 @@ None of them comes with Rei and Rei installs none of them. You choose, you insta
 rei -Catalog
 ```
 
-lists the programs, says which ones you already have and how to install the others.
+lists the programs, says which ones you already have and how to install the others. The installer (`rei -Customize`) asks the same question and can install them with `winget` for you.
 
 ## What is in it
 

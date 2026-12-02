@@ -118,3 +118,44 @@ test('isCheckout: scripts/rei.ps1 alone (npx cache) is not a checkout; with .git
     assert.equal(isCheckout(dir), true);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+import { readCatalog, catalogIdsIn, mergeCatalogPanes } from '../lib/catalog.mjs';
+import { fileURLToPath } from 'node:url';
+
+const CAT = [{ id: 'lazygit' }, { id: 'gitui' }, { id: 'btm' }];
+
+test('catalog: the shipped catalog reads', () => {
+  const ids = readCatalog(fileURLToPath(new URL('../..', import.meta.url))).map((c) => c.id);
+  assert.ok(ids.includes('lazygit'));
+});
+
+test('catalog: nothing chosen and no layout.panes leaves the config alone', () => {
+  assert.equal(mergeCatalogPanes(undefined, [], CAT), undefined);
+});
+
+test('catalog: a choice without layout.panes goes on top of the panel', () => {
+  assert.deepEqual(mergeCatalogPanes(undefined, ['btm', 'lazygit'], CAT), ['catalog:lazygit', 'catalog:btm', 'builtin:panel']);
+});
+
+test('catalog: unchoosing everything goes back to the default column', () => {
+  assert.equal(mergeCatalogPanes(['catalog:lazygit', 'builtin:panel'], [], CAT), null);
+});
+
+test('catalog: own panes and sizes are kept, unchosen catalog panes go', () => {
+  const panes = [{ command: 'catalog:lazygit', size: 3 }, 'builtin:panel', 'catalog:btm', { command: ['htop'], size: 1 }];
+  assert.deepEqual(mergeCatalogPanes(panes, ['lazygit', 'gitui'], CAT),
+    ['catalog:gitui', { command: 'catalog:lazygit', size: 3 }, 'builtin:panel', { command: ['htop'], size: 1 }]);
+  assert.deepEqual(catalogIdsIn(panes), ['lazygit', 'btm']);
+});
+
+test('catalog: the same choice changes nothing', () => {
+  assert.equal(mergeCatalogPanes(['catalog:lazygit', 'builtin:panel'], ['lazygit'], CAT), undefined);
+});
+
+test('buildConfig: panes undefined keeps, null drops, an array sets', () => {
+  const base = { projects: [], ratio: 0.75, system: true, statusLine: true, bar: 'block' };
+  const existing = { layout: { panes: ['catalog:lazygit', 'builtin:panel'] }, projects: [] };
+  assert.deepEqual(buildConfig(existing, base).layout.panes, ['catalog:lazygit', 'builtin:panel']);
+  assert.equal(buildConfig(existing, { ...base, panes: null }).layout, undefined);
+  assert.deepEqual(buildConfig({ projects: [] }, { ...base, panes: ['catalog:btm', 'builtin:panel'] }).layout.panes, ['catalog:btm', 'builtin:panel']);
+});
