@@ -54,9 +54,9 @@ $script:ReiWindowWaitMs = 4000
 $script:ReiWindowGraceMs = 1500
 
 # Waits for a window titled $Title (the tab rei has just focused). Shows (maximised if $Maximized) and
-# brings to the front any that stays hidden for the grace period. Returns the number of windows it had to show; never throws, rei has already
-# launched.
-function Show-ReiWindow([Parameter(Mandatory)][string]$Title, [Parameter(Mandatory)][bool]$Maximized) {
+# brings to the front any that stays hidden for the grace period. Returns the number of windows it had
+# to show; never throws, rei has already launched.
+function Restore-HiddenReiWindow([Parameter(Mandatory)][string]$Title, [Parameter(Mandatory)][bool]$Maximized) {
     try {
         Initialize-ReiWindowApi
         $deadline = [DateTime]::UtcNow.AddMilliseconds($script:ReiWindowWaitMs)
@@ -99,7 +99,7 @@ if ($Project -and $Background) {
     } catch { }
 } elseif ($Project) {
     $title = [string][char]0x96F6 + ' ' + $Project
-    $shown = Show-ReiWindow -Title $title -Maximized (-not $Restored)
+    $shown = Restore-HiddenReiWindow -Title $title -Maximized (-not $Restored)
     if ($shown -gt 0) {
         try {
             $dir = Join-Path (Split-Path -Parent $PSScriptRoot) 'data'
