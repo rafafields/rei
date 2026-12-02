@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { makeMapper, normaliseHex, panelColors, contrast, retintTheme } from '../lib/palette.mjs';
-import { isInstalled, FONTS } from '../lib/fonts.mjs';
+import { isInstalled, FONTS, initialFontId } from '../lib/fonts.mjs';
 import { buildConfig } from '../lib/config.mjs';
 import { buildFragment, panelFontSize } from '../lib/theme.mjs';
 
@@ -95,4 +95,12 @@ test('the JetBrains Nerd Font is found under its v3 short names', () => {
   assert.ok(isInstalled(families, jb.family, jb.aliases));
   assert.ok(!isInstalled(families, jb.family));
   assert.ok(!isInstalled(new Set(['consolas']), jb.family, jb.aliases));
+});
+
+test('JetBrains Mono Nerd Font is Rei\'s default font, unless the user chose another', () => {
+  assert.equal(FONTS[0].id, 'jetbrains');
+  assert.equal(initialFontId(undefined), 'jetbrains');
+  assert.equal(initialFontId({ size: 12 }), 'jetbrains');
+  assert.equal(initialFontId({ family: 'Consolas' }), 'consolas');
+  assert.equal(initialFontId({ family: 'Fira Code' }), 'other');
 });

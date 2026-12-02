@@ -19,7 +19,7 @@ node installer/index.mjs --claude    # only open Claude Code to customise the pa
 2. Asks where to install (or uses the checkout it runs from) and clones the repo if needed.
 3. Asks for your projects (folder is validated, optional check command) and writes `config/projects.json`.
 4. Asks for the **main colour** (a list or any hex code) and, if you want, **secondary colours**. Every non-neutral colour of the theme is rotated to your hue (the neon green of diffs stays) and text colours keep a 4.5:1 contrast. A too-dark colour is lifted and the installer tells you.
-5. Asks for the **font** (and size). If it is not installed it offers to install it with `winget` (JetBrains Mono Nerd Font is the one winget has). Cascadia Code and Consolas ship with Windows; any other name can be typed in.
+5. Asks for the **font** (and size). **JetBrains Mono Nerd Font is Rei's font**: it comes first and is selected unless you already chose another one. If it is not installed, the installer offers to install it with `winget` (`DEVCOM.JetBrainsMonoNerdFont`). You can also keep Windows Terminal's default, pick Cascadia Code or Consolas (they ship with Windows), or type any other name.
 6. Optionally asks for the layout ratio, memory and disk in the panel and the status line.
 7. Shows a summary and asks for confirmation before touching anything.
 8. Writes the Windows Terminal fragment (profile and colour scheme "Rei", with your colours and font) to `%LOCALAPPDATA%\Microsoft\Windows Terminal\Fragments\rei\rei.json`. Your `settings.json` is not touched. Restart Windows Terminal afterwards.

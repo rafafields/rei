@@ -19,6 +19,7 @@ Changes that break files in your `config/` folder go under **Breaking**, with wh
 
 ### Changed
 
+- Installer: JetBrains Mono Nerd Font is Rei's default font. It comes first in the font question and is selected unless you already chose another one (before, "Keep the Windows Terminal default" was).
 - The layout moved from `scripts/rei.ps1` to `scripts/layout.ps1`. The default layout gives the same `wt` command line as before.
 - `special` is now the older form of `layout.panes`; it still works when `layout.panes` is not set.
 - `.gitignore` covers `config/layout.ps1` and `config/CUSTOMISED.md`.

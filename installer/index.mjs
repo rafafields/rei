@@ -8,7 +8,7 @@ import { checkRequirements, powershell, profilePath } from './lib/system.mjs';
 import { readConfig, buildConfig, writeConfig } from './lib/config.mjs';
 import { uninstallBlock, hasBlock, installScript } from './lib/profile.mjs';
 import { DEFAULT_PRIMARY, makeMapper, normaliseHex, panelColors, swatch } from './lib/palette.mjs';
-import { FONTS, installedFonts, isInstalled, hasWinget, wingetInstall } from './lib/fonts.mjs';
+import { FONTS, initialFontId, installedFonts, isInstalled, hasWinget, wingetInstall } from './lib/fonts.mjs';
 import { fragmentFile, writeFragment, removeFragment } from './lib/theme.mjs';
 
 const args = new Set(process.argv.slice(2));
@@ -54,7 +54,7 @@ async function askColour(message, initial) {
 async function askFont(prev) {
   const families = installedFonts();
   const hint = (f) => (f.family === null ? undefined : isInstalled(families, f.family, f.aliases) ? 'installed' : f.winget ? 'not installed, can be installed with winget' : 'not installed');
-  const prevId = prev?.family ? (FONTS.find((f) => f.family === prev.family)?.id ?? 'other') : 'default';
+  const prevId = initialFontId(prev);
   const id = cancelled(await p.select({ message: 'Terminal font', initialValue: prevId, options: FONTS.map((f) => ({ value: f.id, label: f.label, hint: hint(f) })) }));
   let font = FONTS.find((f) => f.id === id);
   if (id === 'other') {
