@@ -26,7 +26,9 @@ The script never fails: invalid input prints `rei`, and outside a git repository
 { "statusLine": { "type": "command", "command": "powershell -NoProfile -File <repo>/scripts/statusline.ps1", "refreshInterval": 120 } }
 ```
 
-and starts Claude Code with `claude --settings config/claude-settings.json`. Only sessions started by `rei` use it; your `~/.claude/settings.json` is not modified. Set `"statusLine": false` in the config to turn it off.
+and starts Claude Code with `claude --settings config/claude-settings.json`. Only sessions started by `rei` use it; your `~/.claude/settings.json` is not modified. Set `"statusLine": false` in the config to turn it off. The same file registers the session collector hooks ([session-log.md](session-log.md)).
+
+In sessions started by `rei`, the status line also adds a `Context` line to the session log when the share of the context window changes. In other sessions it writes nothing.
 
 To use it in every session instead, put the same `statusLine` object in your own settings file.
 

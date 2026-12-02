@@ -12,7 +12,7 @@ $ErrorActionPreference = 'SilentlyContinue'
 [Console]::InputEncoding = New-Object System.Text.UTF8Encoding($false)
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 
-$raw = [Console]::In.ReadToEnd()
+$raw = [Console]::In.ReadToEnd().TrimStart([char]0xFEFF)   # Windows PowerShell pipes add a BOM
 try { $j = $raw | ConvertFrom-Json } catch { Write-Host 'rei'; exit 0 }
 
 # --- theme (shared palette in common.ps1) ---------------------------------------------------
@@ -97,4 +97,27 @@ if ($null -ne $resetsAt) {
 }
 
 Write-Host ($segments -join $sep)
+
+# 6) session log: the context window share, for sessions started by rei (they have a log file,
+# written by scripts/session/hook.ps1). Only when it changes. See docs/session-log.md.
+if ($null -ne $used) {
+    . (Join-Path $PSScriptRoot 'session\log.ps1')
+    $sid = [string]$j.session_id
+    $logDir = Get-ReiSessionDir
+    if ((Test-ReiSessionId $sid) -and (Test-Path -LiteralPath (Join-Path $logDir "$sid.jsonl"))) {
+        $size = $j.context_window.context_window_size
+        # Exact tokens in the window (same sum Claude Code uses for used_percentage); null before the
+        # first answer and right after /compact.
+        $u = $j.context_window.current_usage
+        $tokens = $null
+        if ($u) { $tokens = [int64]$u.input_tokens + [int64]$u.cache_creation_input_tokens + [int64]$u.cache_read_input_tokens }
+        $ctxFile = Join-Path $logDir "$sid.ctx"
+        $value = "$used/$tokens/$size"
+        if ((Get-Content -LiteralPath $ctxFile -TotalCount 1 -ErrorAction SilentlyContinue) -ne $value) {
+            [System.IO.File]::WriteAllText($ctxFile, $value)
+            $rec = [ordered]@{ t = [DateTime]::Now.ToString('o'); ev = 'Context'; pct = $used; tokens = $tokens; size = $size }
+            [void](Add-ReiSessionLine $logDir $sid ($rec | ConvertTo-Json -Compress))
+        }
+    }
+}
 exit 0

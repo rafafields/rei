@@ -153,17 +153,18 @@ $profileArgs = if (Test-Path -LiteralPath $fragment) { @('-p', 'Rei') } else { @
 # The panel pane uses "Rei Panel": same look, smaller text. Only if the installed fragment has it.
 $panelProfileArgs = if ((Test-Path -LiteralPath $fragment) -and ((Get-Content -LiteralPath $fragment -Raw) -match 'Rei Panel')) { @('-p', '"Rei Panel"') } else { $profileArgs }
 
-# --- Claude settings: Rei status line, only for sessions started by rei --------------
-# Passed with `claude --settings <file>`, so your own ~/.claude/settings.json (and any other
-# status line you use elsewhere) is left untouched. Disable with "statusLine": false in the config.
+# --- Claude settings: Rei status line and session collector, only for sessions started by rei ------
+# Passed with `claude --settings <file>`, so your own ~/.claude/settings.json is left untouched (its
+# hooks still run; Claude Code adds these to them). Turn them off with "statusLine": false and
+# "sessionLog": false in the config. Contents: scripts/claude-settings.ps1.
+. (Join-Path $PSScriptRoot 'claude-settings.ps1')
 $claudeCommand = @($claudeExe)
-if (-not ($reiConfig.statusLine -is [bool] -and -not $reiConfig.statusLine)) {
-    $statusScript = (Resolve-Path (Join-Path $PSScriptRoot 'statusline.ps1')).Path.Replace([string][char]92, '/')
+$settings = New-ReiClaudeSettings $reiConfig $PSScriptRoot
+if ($settings) {
     $settingsFile = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\config\claude-settings.json'))
-    $settings = @{ statusLine = @{ type = 'command'; command = "powershell -NoProfile -ExecutionPolicy Bypass -File $statusScript"; refreshInterval = 120 } }
     if (-not $DryRun) {
         New-Item -ItemType Directory -Force -Path (Split-Path $settingsFile) | Out-Null
-        [System.IO.File]::WriteAllText($settingsFile, ($settings | ConvertTo-Json -Depth 5), (New-Object System.Text.UTF8Encoding($false)))
+        [System.IO.File]::WriteAllText($settingsFile, ($settings | ConvertTo-Json -Depth 8), (New-Object System.Text.UTF8Encoding($false)))
     }
     $claudeCommand = @($claudeExe, '--settings', $settingsFile)
 }

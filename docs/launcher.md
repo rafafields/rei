@@ -52,6 +52,7 @@ Everything except `projects` is optional.
 | `layout.maximized` | `true` | `false` opens the window at Windows Terminal's default size instead of maximized. |
 | `special` | none | Older form, still read when there is no `layout.panes`: an array runs that command instead of the panel, `false` means no column. |
 | `statusLine` | `true` | `false` stops `rei` from passing its status line to Claude Code. |
+| `sessionLog` | `true` | `false` stops `rei` from registering the session collector hooks. See [session-log.md](session-log.md). |
 | `panel.system` | `true` | `false` hides memory and disk in the panel. |
 | `bar` | `"block"` | Progress bar style in the panel and the status line: `"block"` (full blocks), `"|"` or `"/"`. |
 | `panel.sections` | git, ports, check, system | Which panel sections show and in what order. See [sections.md](sections.md). |

@@ -13,6 +13,7 @@ Changes that break files in your `config/` folder go under **Breaking**, with wh
 - rei-api 1: the contract between Rei and your files in `config/`, declared with a `# rei-api: 1` header. Files for another rei-api are not loaded, with a message. Files without the header count as rei-api 1, so existing widgets keep working.
 - `docs/extending.md` (extension points and the rei-api 1 contract) and `docs/recipes/` (three panes in the column; the column below Claude Code).
 - `scripts/test.ps1`: runs the PowerShell tests in `tests/` (no dependencies) and the installer's tests.
+- Session log: sessions started by `rei` write `data/sessions/<session_id>.jsonl` with when each prompt, tool (and its duration), stop and notification happened, and the context window share and exact tokens after each answer (from the status line). Never prompts, answers or tool contents. Async hooks, so Claude never waits; your own hooks keep running. Logs older than 30 days are deleted. Off with `"sessionLog": false`. See `docs/session-log.md`.
 
 ### Changed
 
