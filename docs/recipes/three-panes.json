@@ -1,0 +1,10 @@
+{
+  "layout": {
+    "claudeRatio": 0.7,
+    "panes": [
+      { "command": "lazygit", "size": 2 },
+      "builtin:panel",
+      { "command": ["btm", "--basic"], "size": 1 }
+    ]
+  }
+}

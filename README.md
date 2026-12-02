@@ -87,7 +87,7 @@ Keys in the panel: `c` runs the project's check (if it has one), `q` or `Esc` qu
 }
 ```
 
-All options are in [docs/launcher.md](docs/launcher.md).
+All options are in [docs/launcher.md](docs/launcher.md). To change Rei beyond them (more panes next to Claude Code, another layout, your own panel sections), see [docs/extending.md](docs/extending.md): everything you change lives in `config/`, so updates never overwrite it.
 
 ## Known limits
 

@@ -30,7 +30,10 @@ function Get-ReiSectionList($Config) {
         $every = if ($entry -isnot [string] -and $entry.every) { [double]$entry.every }
                  elseif ($script:ReiSectionDefaults.Contains($name)) { [double]$script:ReiSectionDefaults[$name] }
                  else { 10.0 }
-        $list.Add(@{ Name = $name; Every = [math]::Max(1, $every); Path = (Resolve-ReiSectionPath $name) })
+        $path = Resolve-ReiSectionPath $name
+        $problem = if (-not $path) { "no existe la seccion '$name'" } else { Test-ReiApiCompatible $path }
+        if ($problem) { $path = $null }
+        $list.Add(@{ Name = $name; Every = [math]::Max(1, $every); Path = $path; Problem = $problem })
     }
     $list
 }
@@ -79,7 +82,7 @@ function Receive-ReiSectionRun($Run, [string]$Name, [double]$Timeout) {
 
 # Blocking version: used by -Once, -TestSection and the first paint.
 function Invoke-ReiSectionSync($Section, $Context, [double]$Timeout = $script:ReiSectionTimeout) {
-    if (-not $Section.Path) { return @{ State = 'error'; Message = "no existe la seccion '$($Section.Name)'" } }
+    if (-not $Section.Path) { return @{ State = 'error'; Message = $Section.Problem } }
     $run = Start-ReiSectionRun $Section.Path $Context
     while ($true) {
         $res = Receive-ReiSectionRun $run $Section.Name $Timeout
@@ -109,7 +112,7 @@ function Update-ReiSections($Sections, $State, [scriptblock]$NewContext, [double
         if (-not $due) { continue }
         $st.Stale = $false
         if (-not $s.Path) {
-            $st.Result = @{ State = 'error'; Message = "no existe la seccion '$($s.Name)'" }
+            $st.Result = @{ State = 'error'; Message = $s.Problem }
             $st.LastRun = Get-Date; $changed = $true
             continue
         }

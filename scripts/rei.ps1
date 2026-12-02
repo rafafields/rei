@@ -128,15 +128,23 @@ if (-not $wt) { Fail 'Windows Terminal not found. Install it: winget install Mic
 $claudeExe = (Get-Command claude -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
 if (-not $claudeExe) { Fail 'claude not found in PATH.' }
 
-# One argument for the wt command line: quoted when needed, ';' escaped (wt uses it to chain commands).
-function Quote([string]$s) {
-    $s = $s -replace ';', '\;'
-    if ($s -match '[\s"]') { '"' + (($s -replace '"', '\"') -replace '(\+)$', '$1$1') + '"' } else { $s }
+# --- layout: the core one, replaced by config/layout.ps1 if you wrote one --------------------------
+. (Join-Path $PSScriptRoot 'layout.ps1')
+$coreLayout = ${function:Get-ReiLayout}
+$userLayout = Join-Path $root 'config\layout.ps1'
+$userLayoutLoaded = $false
+if (Test-Path -LiteralPath $userLayout -PathType Leaf) {
+    $apiProblem = Test-ReiApiCompatible $userLayout
+    if ($apiProblem) {
+        Write-Host "rei: ignoring config\layout.ps1: $apiProblem (see docs\extending.md)" -ForegroundColor Yellow
+    } else {
+        try { . $userLayout; $userLayoutLoaded = $true }
+        catch { Write-Host "rei: ignoring config\layout.ps1: $($_.Exception.Message)" -ForegroundColor Yellow }
+    }
 }
 
 $ratio = if ($reiConfig.layout -and $reiConfig.layout.claudeRatio) { [double]$reiConfig.layout.claudeRatio } else { 0.75 }
 if ($ratio -lt 0.3 -or $ratio -gt 0.9) { Fail "layout.claudeRatio must be between 0.3 and 0.9 (got $ratio)" }
-$hasPanel = -not ($reiConfig.special -is [bool] -and -not $reiConfig.special)
 $maximized = -not ($reiConfig.layout -and $reiConfig.layout.maximized -is [bool] -and -not $reiConfig.layout.maximized)
 
 # The installer writes a Windows Terminal fragment with the "Rei" profile (colours, font, padding).
@@ -173,20 +181,33 @@ foreach ($p in $selected) {
         continue
     }
     $dir = (Resolve-Path -LiteralPath $p.path).Path
-    $title = Quote "$kanji $($p.name)"
-    $tab = @('new-tab') + $profileArgs + @('--title', $title, '--suppressApplicationTitle', '-d', (Quote $dir)) + ($claudeCommand | ForEach-Object { Quote $_ })
-    $commands.Add($tab -join ' ')
-    # "special": omitted = the built-in panel; an array = your own command; false = no second pane.
-    if ($hasPanel) {
-        $special = if ($reiConfig.special) {
-            @($reiConfig.special)
-        } else {
-            @('powershell.exe', '-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot 'panel.ps1'), '-Name', $p.name)
-        }
-        $pane = @('split-pane', '-V', '-s', ([string]::Format([cultureinfo]::InvariantCulture, '{0:0.##}', (1 - $ratio)))) + $panelProfileArgs + @('--title', $title, '--suppressApplicationTitle', '-d', (Quote $dir)) + ($special | ForEach-Object { Quote $_ })
-        $commands.Add($pane -join ' ')
-        $commands.Add('move-focus left')
+    $paneList = Get-ReiPaneList $reiConfig $PSScriptRoot $p.name
+    foreach ($msg in $paneList.Skipped) {
+        if ($DryRun) { Write-Host "[dry-run] $($p.name): pane skipped: $msg" -ForegroundColor Yellow }
     }
+    # Everything a layout may read (rei-api 1). See docs/extending.md before changing it.
+    $ctx = @{
+        Api              = $script:ReiApi
+        Name             = $p.name
+        Dir              = $dir
+        Title            = "$kanji $($p.name)"
+        Ratio            = $ratio
+        Claude           = $claudeCommand
+        Panes            = $paneList.Panes
+        ProfileArgs      = $profileArgs
+        PanelProfileArgs = $panelProfileArgs
+    }
+    $tabCommands = $null
+    if ($userLayoutLoaded) {
+        try { $tabCommands = @(Get-ReiLayout $ctx | Where-Object { $_ }) }
+        catch { Write-Host "rei: config\layout.ps1 failed ($($_.Exception.Message)); using the default layout" -ForegroundColor Yellow }
+        if ($tabCommands -and $tabCommands[0] -notmatch '^new-tab\b') {
+            Write-Host "rei: config\layout.ps1 must start with New-ReiTab; using the default layout" -ForegroundColor Yellow
+            $tabCommands = $null
+        }
+    }
+    if (-not $tabCommands) { $tabCommands = @(& $coreLayout $ctx) }
+    foreach ($c in $tabCommands) { $commands.Add([string]$c) }
     $opened.Add($p.name)
 }
 if ($commands.Count -eq 0) { Fail 'nothing to open.' }

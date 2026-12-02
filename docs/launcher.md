@@ -30,8 +30,7 @@ Read from `config/projects.json`, or from the path in the `REI_CONFIG` environme
 
 ```json
 {
-  "layout": { "claudeRatio": 0.75 },
-  "special": null,
+  "layout": { "claudeRatio": 0.75, "panes": ["builtin:panel"] },
   "statusLine": true,
   "panel": { "system": true },
   "projects": [
@@ -48,9 +47,10 @@ Everything except `projects` is optional.
 | `projects[].path` | required | Working directory for both panes. |
 | `projects[].check` | none | Command the panel runs when you press `c`. |
 | `projects[].dev` | auto | Force "development project" on or off. Auto-detected from `package.json`, `pyproject.toml`, `go.mod`, `Cargo.toml`, `*.csproj` and similar files. |
-| `layout.claudeRatio` | `0.75` | Share of the tab for Claude Code (0.3 to 0.9). The panel gets the rest. |
+| `layout.claudeRatio` | `0.75` | Share of the tab for Claude Code (0.3 to 0.9). The column of panes gets the rest. |
+| `layout.panes` | `["builtin:panel"]` | The column next to Claude Code, from top to bottom. Each entry is `"builtin:panel"` (the Rei panel), the name of a program on `PATH` (`"lazygit"`), or `{ "command": ["btm", "--basic"], "size": 2 }` with arguments and a relative height. A program that is not installed is left out without an error. `[]` = no column. See [recipes](recipes/README.md). |
 | `layout.maximized` | `true` | `false` opens the window at Windows Terminal's default size instead of maximized. |
-| `special` | built-in panel | An array to run your own command in the second pane, or `false` for no second pane. |
+| `special` | none | Older form, still read when there is no `layout.panes`: an array runs that command instead of the panel, `false` means no column. |
 | `statusLine` | `true` | `false` stops `rei` from passing its status line to Claude Code. |
 | `panel.system` | `true` | `false` hides memory and disk in the panel. |
 | `bar` | `"block"` | Progress bar style in the panel and the status line: `"block"` (full blocks), `"|"` or `"/"`. |
@@ -68,7 +68,8 @@ wt -w rei --maximized new-tab -p Rei --title "零 <name>" --suppressApplicationT
 
 - `-w rei`: a named window. The first `rei` command creates it; later ones (from any terminal) add tabs to it. Close the window and the next `rei` creates a new one. `--maximized` only applies when the window is created.
 - `--title "零 <name>"` with `--suppressApplicationTitle`: the tab label is the kanji and the project name, and neither Claude Code nor the panel renames it.
-- `split-pane -V -s 0.25`: the panel is a native vertical split with the share left by `layout.claudeRatio`. Drag the divider with the mouse; `Alt+Shift+Arrows` resizes it from the keyboard.
+- `split-pane -V -s 0.25`: the column is a native vertical split with the share left by `layout.claudeRatio`. Each further pane of `layout.panes` is a `split-pane -H` inside it, sized by its `size`. Drag the dividers with the mouse; `Alt+Shift+Arrows` resizes from the keyboard.
+- The sub-commands of each tab come from `Get-ReiLayout` in `scripts/layout.ps1`, or from your `config/layout.ps1` if you wrote one ([extending.md](extending.md)).
 - `-p Rei`: the profile installed by the installer (colours, font, padding), used only if the fragment exists. The panel pane uses `Rei Panel`, the same profile with text at 85 % of the size (10 pt when the font is 12 pt); run `rei -Customize` once to install it.
 - After the tabs are created, the first tab of this command is focused (`focus-tab -p` once per extra tab) and the cursor is in Claude Code in every tab.
 

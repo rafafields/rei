@@ -161,6 +161,11 @@ if ($TestSection) {
         exit 1
     }
     Write-Host "section $TestSection  ($($sec.Path))"
+    $apiProblem = Test-ReiApiCompatible $sec.Path
+    if ($apiProblem) {
+        Write-Host "FAIL  $apiProblem (see docs/extending.md)" -ForegroundColor Red
+        exit 1
+    }
     $bytes = [System.IO.File]::ReadAllBytes($sec.Path)
     if ($bytes | Where-Object { $_ -gt 127 } | Select-Object -First 1) {
         $failures.Add('the file has non-ASCII characters (Windows PowerShell 5.1 reads it as ANSI and garbles them; use [char]0x... instead)')

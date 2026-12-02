@@ -6,6 +6,20 @@ Changes that break files in your `config/` folder go under **Breaking**, with wh
 
 ## [Unreleased]
 
+### Added
+
+- `layout.panes`: the column next to Claude Code is a stack of panes, from top to bottom: the Rei panel (`builtin:panel`), any program on `PATH` (lazygit, a system monitor...) and relative heights with `size`. A program that is not installed is left out without an error; `-DryRun` says which and why.
+- `config/layout.ps1`: replace the whole layout of a tab with your own `Get-ReiLayout`, built from the helpers in `scripts/layout.ps1`. If it fails, `rei` warns and uses the default layout.
+- rei-api 1: the contract between Rei and your files in `config/`, declared with a `# rei-api: 1` header. Files for another rei-api are not loaded, with a message. Files without the header count as rei-api 1, so existing widgets keep working.
+- `docs/extending.md` (extension points and the rei-api 1 contract) and `docs/recipes/` (three panes in the column; the column below Claude Code).
+- `scripts/test.ps1`: runs the PowerShell tests in `tests/` (no dependencies) and the installer's tests.
+
+### Changed
+
+- The layout moved from `scripts/rei.ps1` to `scripts/layout.ps1`. The default layout gives the same `wt` command line as before.
+- `special` is now the older form of `layout.panes`; it still works when `layout.panes` is not set.
+- `.gitignore` covers `config/layout.ps1` and `config/CUSTOMISED.md`.
+
 ## [0.1.0] - 2026-12-01
 
 First tagged version: the state of Rei as used day to day since 2026-11-26.
