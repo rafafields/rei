@@ -54,19 +54,30 @@ function Get-ReiDefaultProjectName([string]$Dir) {
     ((Split-Path -Leaf (ConvertTo-ReiProjectPath $Dir)).ToLowerInvariant() -replace '\s+', '-')
 }
 
+# Pure checks, one per question of rei -Add, so it can ask again. $null when the answer is fine.
+function Get-ReiFolderProblem($Config, [string]$Dir) {
+    $path = ConvertTo-ReiProjectPath $Dir
+    $same = @($Config.projects | Where-Object { $_ -and (ConvertTo-ReiProjectPath $_.path) -eq $path }) | Select-Object -First 1
+    if ($same) { return "$path is already in the list as '$($same.name)'" }
+    $null
+}
+function Get-ReiNameProblem($Config, [string]$Name) {
+    if (-not $Name) { return 'a name is needed' }
+    if ($Name -match '\s') { return "the name can't have spaces: '$Name'" }
+    if ($Name.StartsWith('-')) { return "the name can't start with '-': '$Name'" }
+    if (@($Config.projects | Where-Object { $_ -and $_.name -eq $Name }).Count) { return "there is already a project called '$Name'" }
+    $null
+}
+
 # Pure: adds a project to a parsed config. $Dir must be absolute and exist (rei.ps1 checks it).
 # Returns @{ Config; Entry; Problem }: Problem is a message and Config is $null when it can't be added.
 function Add-ReiProject($Config, [string]$Dir, [string]$Name) {
     $path = ConvertTo-ReiProjectPath $Dir
     if (-not $Name) { $Name = Get-ReiDefaultProjectName $path }
-    if ($Name -match '\s') { return @{ Config = $null; Entry = $null; Problem = "the name can't have spaces: '$Name'" } }
-    if ($Name.StartsWith('-')) { return @{ Config = $null; Entry = $null; Problem = "the name can't start with '-': '$Name'" } }
+    $problem = Get-ReiFolderProblem $Config $path
+    if (-not $problem) { $problem = Get-ReiNameProblem $Config $Name }
+    if ($problem) { return @{ Config = $null; Entry = $null; Problem = $problem } }
     $projects = @($Config.projects | Where-Object { $_ })
-    $samePath = $projects | Where-Object { (ConvertTo-ReiProjectPath $_.path) -eq $path } | Select-Object -First 1
-    if ($samePath) { return @{ Config = $null; Entry = $null; Problem = "$path is already in the list as '$($samePath.name)'" } }
-    if ($projects | Where-Object { $_.name -eq $Name }) {
-        return @{ Config = $null; Entry = $null; Problem = "there is already a project called '$Name'. Give another name: rei -Add `"$path`" <name>" }
-    }
     $entry = [pscustomobject]@{ name = $Name; path = $path }
     if ($null -eq $Config.projects) { $Config | Add-Member -NotePropertyName projects -NotePropertyValue @() }
     $Config.projects = @($projects) + $entry

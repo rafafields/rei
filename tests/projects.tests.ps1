@@ -43,6 +43,15 @@ Test 'add: a config without projects gets its first one' {
     Assert-Equal 1 @($r.Config.projects).Count 'one project'
 }
 
+Test 'questions: folder and name checks, so rei -Add can ask again' {
+    $cfg = New-TestConfig
+    Assert-Match "already in the list as 'rei'" (Get-ReiFolderProblem $cfg 'C:/code/rei/') 'folder in the list'
+    Assert-Null (Get-ReiFolderProblem $cfg 'C:\code\new') 'new folder is fine'
+    Assert-Match 'needed' (Get-ReiNameProblem $cfg '') 'empty name'
+    Assert-Match 'already a project' (Get-ReiNameProblem $cfg 'rei') 'name used'
+    Assert-Null (Get-ReiNameProblem $cfg 'web') 'new name is fine'
+}
+
 Test 'write: two-space JSON that reads back the same, one-element arrays included' {
     $json = '{ "layout": { "panes": [ "builtin:panel" ], "claudeRatio": 0.7 }, "panel": { "sections": [] }, ' +
             '"projects": [ { "name": "a", "path": "C:/x y/a", "check": "npm test -- --grep \"a: b\"", "note": "it''s <ok> & fine" } ] }'
