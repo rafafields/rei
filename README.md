@@ -68,6 +68,7 @@ rei                      # numbered menu
 rei my-project           # one project, by name
 rei -All                 # every project in the list
 rei -List                # show the list
+rei -Add                 # add a project: asks for its folder and the name for the command
 rei -Catalog             # programs you can add to the column next to Claude Code
 rei my-project -DryRun   # print what would run, launch nothing
 rei -Config              # go to the folder where Rei is installed

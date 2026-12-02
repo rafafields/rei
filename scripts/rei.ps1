@@ -12,6 +12,7 @@
   rei my-project other-project   # one or several projects by name
   rei -All            # every project in the list
   rei -List           # show the list and exit
+  rei -Add            # add a project: asks for its folder and the name for the command
   rei -Catalog        # programs you can add to the column next to Claude Code
   rei rei -DryRun     # print what would run, launch nothing
   rei -Config         # go to the folder Rei is installed in
@@ -26,6 +27,7 @@ param(
     [string[]]$Name,
     [switch]$All,
     [switch]$List,
+    [switch]$Add,
     [switch]$Catalog,
     [switch]$DryRun,
     [switch]$Config,
@@ -61,6 +63,8 @@ if ($Help) {
     Write-Host '  rei <name> [<name>...]   open one or several projects by name'
     Write-Host '  rei -All                 open every project'
     Write-Host '  rei -List                list the projects and exit'
+    Write-Host '  rei -Add                 add a project: asks for its folder and the name'
+    Write-Host '                           for the command'
     Write-Host '  rei <name> -DryRun       print what would run, open nothing'
     Write-Host '  rei -Catalog             programs you can add to the column (lazygit, bottom...)'
     Write-Host ''
@@ -114,6 +118,44 @@ if ($Customize -or $Uninstall) {
     $extra = if ($DryRun) { @('--dry-run') } else { @() }
     & node (Join-Path $root 'installer\index.mjs') $flag @extra
     exit $LASTEXITCODE
+}
+
+if ($Add) {
+    # Asks like the installer: the project folder, then the name for the command. A wrong answer
+    # asks again; an empty folder cancels without changing anything.
+    . (Join-Path $PSScriptRoot 'common.ps1')
+    . (Join-Path $PSScriptRoot 'projects.ps1')
+    $cfgPath = Get-ReiConfigPath
+    $cfg = if (Test-Path -LiteralPath $cfgPath) {
+        try { Get-Content -LiteralPath $cfgPath -Raw -Encoding UTF8 | ConvertFrom-Json } catch { Fail "config is not valid JSON ($cfgPath): $($_.Exception.Message)" }
+    } else { [pscustomobject]@{ projects = @() } }
+    while ($true) {
+        $answer = Read-Host 'Project folder (empty to cancel)'
+        if ($null -eq $answer -or -not $answer.Trim()) { Write-Host 'rei: cancelled, nothing was changed.'; return }
+        # Quotes from a pasted path go; a relative path counts from where you are.
+        $full = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($answer.Trim().Trim('"'))
+        if (-not (Test-Path -LiteralPath $full -PathType Container)) { Write-Host "  That folder does not exist: $full" -ForegroundColor Red; continue }
+        $problem = Get-ReiFolderProblem $cfg $full
+        if ($problem) { Write-Host "  $problem" -ForegroundColor Red; continue }
+        break
+    }
+    $suggested = Get-ReiDefaultProjectName $full
+    while ($true) {
+        $answer = Read-Host "Name for the command [$suggested]"
+        if ($null -eq $answer) { Write-Host 'rei: cancelled, nothing was changed.'; return }
+        $projectName = if ($answer.Trim()) { $answer.Trim() } else { $suggested }
+        $problem = Get-ReiNameProblem $cfg $projectName
+        if ($problem) { Write-Host "  $problem" -ForegroundColor Red; continue }
+        break
+    }
+    $r = Add-ReiProject $cfg $full $projectName
+    if ($r.Problem) { Fail $r.Problem }
+    if ($DryRun) { Write-Host "[dry-run] would add '$($r.Entry.name)' ($($r.Entry.path)) to $cfgPath"; return }
+    $dir = Split-Path -Parent $cfgPath
+    if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }
+    Write-ReiConfig $r.Config $cfgPath
+    Write-Host "rei: added '$($r.Entry.name)' ($($r.Entry.path)). Open it with: rei $($r.Entry.name)"
+    return
 }
 
 # --- config -----------------------------------------------------------------

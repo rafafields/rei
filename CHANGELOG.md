@@ -8,6 +8,7 @@ Changes that break files in your `config/` folder go under **Breaking**, with wh
 
 ### Added
 
+- `rei -Add`: adds a project from the terminal. Asks, like the installer, for the folder and then the name for the command (the folder name by default); a folder already in the list or a name already used is asked again. Keeps the rest of `config/projects.json`.
 - `layout.panes`: the column next to Claude Code is a stack of panes, from top to bottom: the Rei panel (`builtin:panel`), any program on `PATH` (lazygit, a system monitor...) and relative heights with `size`. A program that is not installed is left out without an error; `-DryRun` says which and why.
 - Catalog of panes (`catalog/panes.json`): external programs that work in the column (lazygit, gitui, bottom, Yazi), with their arguments, size and winget id. Add one with `"catalog:<id>"` in `layout.panes`; none is installed by Rei. `rei -Catalog` lists them and says which you have. A missing one is skipped with the `winget` line to install it. The installer asks which ones to put in the column (none by default) and offers to install them with `winget`. See `docs/catalog.md`.
 - `config/layout.ps1`: replace the whole layout of a tab with your own `Get-ReiLayout`, built from the helpers in `scripts/layout.ps1`. If it fails, `rei` warns and uses the default layout.
