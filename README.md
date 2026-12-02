@@ -21,6 +21,7 @@ Everything is wrapped in a dark theme where every colour that is not neutral is 
 | `scripts/rei.ps1` | The `rei` command: opens the tabs and panes | [docs/launcher.md](docs/launcher.md) |
 | `scripts/panel.ps1` | The right-hand panel, made of sections you can add to | [docs/panel.md](docs/panel.md), [docs/sections.md](docs/sections.md) |
 | `scripts/statusline.ps1` | Claude Code status line | [docs/statusline.md](docs/statusline.md) |
+| `catalog/panes.json` | External programs for the column (lazygit, bottom...), none installed by Rei | [docs/catalog.md](docs/catalog.md) |
 | `installer/` | Interactive installer (Node) | [docs/installer.md](docs/installer.md) |
 
 ## Requirements
@@ -67,6 +68,7 @@ rei                      # numbered menu
 rei my-project           # one project, by name
 rei -All                 # every project in the list
 rei -List                # show the list
+rei -Catalog             # programs you can add to the column next to Claude Code
 rei my-project -DryRun   # print what would run, launch nothing
 rei -Config              # go to the folder where Rei is installed
 rei -Customize           # run the installer again: colours, font, projects...

@@ -1,0 +1,45 @@
+{
+  "about": "Programs Rei knows how to put in the column next to Claude Code. None comes with Rei: you add one with \"catalog:<id>\" in layout.panes and install it yourself (the winget id is here). See docs/catalog.md.",
+  "panes": [
+    {
+      "id": "lazygit",
+      "name": "lazygit",
+      "category": "git",
+      "description": "Git in full: stage by line, commit, branches, rebase. For when the panel's git summary is not enough.",
+      "command": ["lazygit"],
+      "size": 2,
+      "winget": "JesseDuffield.lazygit",
+      "url": "https://github.com/jesseduffield/lazygit"
+    },
+    {
+      "id": "gitui",
+      "name": "gitui",
+      "category": "git",
+      "description": "Git like lazygit, lighter and faster on big repositories.",
+      "command": ["gitui"],
+      "size": 2,
+      "winget": "StephanDilly.gitui",
+      "url": "https://github.com/gitui-org/gitui"
+    },
+    {
+      "id": "btm",
+      "name": "bottom",
+      "category": "system",
+      "description": "Processes, CPU, memory and network, in more detail than the panel's system section.",
+      "command": ["btm", "--basic"],
+      "size": 1,
+      "winget": "Clement.bottom",
+      "url": "https://github.com/ClementTsang/bottom"
+    },
+    {
+      "id": "yazi",
+      "name": "Yazi",
+      "category": "files",
+      "description": "File manager with previews, to browse the project without leaving the terminal.",
+      "command": ["yazi"],
+      "size": 2,
+      "winget": "sxyazi.yazi",
+      "url": "https://github.com/sxyazi/yazi"
+    }
+  ]
+}

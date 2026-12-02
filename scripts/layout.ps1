@@ -22,6 +22,8 @@ function Format-ReiSize([double]$Size) {
 #   "builtin:panel"                                  the Rei panel
 #   "lazygit"                                        any program on PATH
 #   { "command": ["btm", "--basic"], "size": 2 }     a program with arguments and a relative size
+#   "catalog:lazygit"                                a program from catalog/panes.json, with its
+#                                                    arguments and size (docs/catalog.md)
 # Without "layout.panes" the column is the panel alone. The legacy "special" key still works:
 # false = no column, an array = that command instead of the panel.
 $script:ReiBuiltinPanes = @('panel')
@@ -42,6 +44,14 @@ function Resolve-ReiPaneCommand([string[]]$Command, [string]$ScriptsDir, [string
     @{ Command = $Command; Problem = $null }
 }
 
+# catalog/panes.json: the external programs Rei knows (none of them comes with Rei). Returns the
+# entries, or an empty array when the file is missing or broken: the catalog is never required.
+function Get-ReiCatalog([string]$ScriptsDir) {
+    $file = Join-Path $ScriptsDir '..\catalog\panes.json'
+    if (-not (Test-Path -LiteralPath $file)) { return @() }
+    try { @((Get-Content -LiteralPath $file -Raw -Encoding UTF8 | ConvertFrom-Json).panes) } catch { @() }
+}
+
 # Returns @{ Panes = list of @{ Name; Command; Size }; Skipped = list of messages }.
 # A pane whose program is missing is skipped, never an error: the rest of the column still opens.
 function Get-ReiPaneList($Config, [string]$ScriptsDir, [string]$ProjectName) {
@@ -57,17 +67,36 @@ function Get-ReiPaneList($Config, [string]$ScriptsDir, [string]$ProjectName) {
     } else {
         $raw.Add('builtin:panel')
     }
+    $catalog = $null
     foreach ($entry in $raw) {
-        if ($entry -is [string]) { $cmd = @($entry); $size = 1.0 }
+        if ($entry -is [string]) { $cmd = @($entry); $size = $null }
         else {
             $cmd = @($entry.command | ForEach-Object { [string]$_ })
-            $size = if ($entry.size) { [double]$entry.size } else { 1.0 }
+            $size = if ($null -ne $entry.size) { [double]$entry.size } else { $null }
         }
         if ($cmd.Count -eq 0 -or -not $cmd[0]) { $skipped.Add('a pane without "command"'); continue }
-        if ($size -le 0) { $skipped.Add("'$($cmd[0])': size must be greater than 0"); continue }
+        $name = $cmd[0]
+        $install = $null
+        if ($name -like 'catalog:*') {
+            # "catalog:<id>": the command and default size come from the catalog; a size in the
+            # config still wins.
+            $id = $name.Substring(8)
+            if ($null -eq $catalog) { $catalog = @(Get-ReiCatalog $ScriptsDir) }
+            $item = $catalog | Where-Object { $_.id -eq $id } | Select-Object -First 1
+            if (-not $item) { $skipped.Add("'$id' is not in the catalog (catalog: $(@($catalog | ForEach-Object { $_.id }) -join ', '))"); continue }
+            $cmd = @($item.command | ForEach-Object { [string]$_ })
+            if ($null -eq $size -and $item.size) { $size = [double]$item.size }
+            $name = $id
+            if ($item.winget) { $install = "winget install --id $($item.winget) --exact" }
+        }
+        if ($null -eq $size) { $size = 1.0 }
+        if ($size -le 0) { $skipped.Add("'$name': size must be greater than 0"); continue }
         $r = Resolve-ReiPaneCommand $cmd $ScriptsDir $ProjectName
-        if ($r.Problem) { $skipped.Add($r.Problem); continue }
-        $panes.Add(@{ Name = $cmd[0]; Command = $r.Command; Size = $size })
+        if ($r.Problem) {
+            $msg = if ($install) { "$($r.Problem); install it with: $install" } else { $r.Problem }
+            $skipped.Add($msg); continue
+        }
+        $panes.Add(@{ Name = $name; Command = $r.Command; Size = $size })
     }
     # Plain arrays: Windows PowerShell 5.1 throws "argument types do not match" on @() of a List[object].
     @{ Panes = $panes.ToArray(); Skipped = $skipped.ToArray() }

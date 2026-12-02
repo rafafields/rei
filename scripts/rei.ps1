@@ -12,6 +12,7 @@
   rei my-project other-project   # one or several projects by name
   rei -All            # every project in the list
   rei -List           # show the list and exit
+  rei -Catalog        # programs you can add to the column next to Claude Code
   rei rei -DryRun     # print what would run, launch nothing
   rei -Config         # go to the folder Rei is installed in
   rei -Customize      # run the installer again to change colours, font, projects...
@@ -25,6 +26,7 @@ param(
     [string[]]$Name,
     [switch]$All,
     [switch]$List,
+    [switch]$Catalog,
     [switch]$DryRun,
     [switch]$Config,
     [Alias('Customise')][switch]$Customize,
@@ -60,6 +62,7 @@ if ($Help) {
     Write-Host '  rei -All                 open every project'
     Write-Host '  rei -List                list the projects and exit'
     Write-Host '  rei <name> -DryRun       print what would run, open nothing'
+    Write-Host '  rei -Catalog             programs you can add to the column (lazygit, bottom...)'
     Write-Host ''
     Write-Host 'Manage Rei'
     Write-Host '  rei -Config              go to the folder where Rei is installed'
@@ -78,6 +81,30 @@ if ($Config) {
     # The profile function changes directory for you; this is the fallback when the script runs directly.
     Write-Host $root
     Invoke-Item -LiteralPath $root
+    return
+}
+
+if ($Catalog) {
+    # External programs for the column. None comes with Rei: the user picks and installs them.
+    . (Join-Path $PSScriptRoot 'layout.ps1')
+    $items = @(Get-ReiCatalog $PSScriptRoot)
+    if ($items.Count -eq 0) { Fail 'catalog/panes.json is missing or broken.' }
+    Write-Host ''
+    Write-Host 'Programs for the column next to Claude Code (none comes with Rei)' -ForegroundColor Red
+    Write-Host ''
+    foreach ($it in $items) {
+        $exe = [string]@($it.command)[0]
+        $installed = [bool](Get-Command $exe -CommandType Application, ExternalScript -ErrorAction SilentlyContinue)
+        $mark = if ($installed) { 'installed' } else { '' }
+        Write-Host ('  {0,-10} {1,-8} {2}' -f $it.id, $it.category, $mark)
+        Write-Host "             $($it.description)" -ForegroundColor DarkGray
+        if (-not $installed -and $it.winget) { Write-Host "             winget install --id $($it.winget) --exact" -ForegroundColor DarkGray }
+    }
+    Write-Host ''
+    Write-Host 'Add one to the column in config/projects.json, top to bottom:'
+    Write-Host '  "layout": { "panes": [ "catalog:lazygit", "builtin:panel" ] }'
+    Write-Host 'More in docs/catalog.md.'
+    Write-Host ''
     return
 }
 

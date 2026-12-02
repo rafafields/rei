@@ -2,9 +2,9 @@
   "layout": {
     "claudeRatio": 0.7,
     "panes": [
-      { "command": "lazygit", "size": 2 },
+      "catalog:lazygit",
       "builtin:panel",
-      { "command": ["btm", "--basic"], "size": 1 }
+      { "command": "catalog:btm", "size": 1 }
     ]
   }
 }

@@ -143,4 +143,61 @@ Test 'rei-api header' {
     } finally { Remove-Item -LiteralPath $dir -Recurse -Force }
 }
 
+Test 'catalog: the shipped catalog is valid' {
+    $items = @(Get-ReiCatalog $scripts)
+    Assert-True ($items.Count -gt 0) 'catalog has entries'
+    $ids = @{}
+    foreach ($it in $items) {
+        Assert-Match '^[a-z0-9-]+$' $it.id "id is a plain name: $($it.id)"
+        Assert-True (-not $ids.ContainsKey($it.id)) "id is unique: $($it.id)"; $ids[$it.id] = $true
+        Assert-True (@($it.command).Count -gt 0) "$($it.id) has a command"
+        Assert-True ([double]$it.size -gt 0) "$($it.id) has a size"
+        Assert-True ([bool]$it.winget) "$($it.id) has a winget id"
+        Assert-True ([bool]$it.description) "$($it.id) has a description"
+    }
+}
+
+# From here on a fixture catalog, so the tests don't depend on what is installed (CI has none of
+# the real programs): powershell.exe exists everywhere, the other one nowhere.
+$realCatalog = ${function:Get-ReiCatalog}
+function Get-ReiCatalog([string]$ScriptsDir) {
+    @(
+        ([pscustomobject]@{ id = 'shell'; command = @('powershell.exe', '-NoLogo'); size = 3; winget = 'Microsoft.PowerShell' }),
+        ([pscustomobject]@{ id = 'ghost'; command = @('rei-not-a-real-program'); size = 2; winget = 'Nobody.Ghost' })
+    )
+}
+
+Test 'catalog: an entry brings its command and size' {
+    $list = Get-ReiPaneList (New-TestConfig '{ "layout": { "panes": [ "catalog:shell", "builtin:panel" ] } }') $scripts 'demo'
+    Assert-Equal 2 @($list.Panes).Count 'two panes'
+    Assert-Equal 'shell' $list.Panes[0].Name 'named after the catalog id'
+    Assert-Equal 'powershell.exe -NoLogo' ($list.Panes[0].Command -join ' ') 'command from the catalog'
+    Assert-Equal 3 $list.Panes[0].Size 'size from the catalog'
+}
+
+Test 'catalog: a size in the config wins over the catalog' {
+    $list = Get-ReiPaneList (New-TestConfig '{ "layout": { "panes": [ { "command": "catalog:shell", "size": 1 } ] } }') $scripts 'demo'
+    Assert-Equal 1 $list.Panes[0].Size 'size from the config'
+}
+
+Test 'catalog: a missing program is skipped with how to install it' {
+    $list = Get-ReiPaneList (New-TestConfig '{ "layout": { "panes": [ "catalog:ghost", "builtin:panel" ] } }') $scripts 'demo'
+    Assert-Equal 1 @($list.Panes).Count 'only the panel'
+    Assert-Match 'winget install --id Nobody\.Ghost --exact' $list.Skipped[0] 'says how to install it'
+}
+
+Test 'catalog: an unknown id is skipped and the catalog listed' {
+    $list = Get-ReiPaneList (New-TestConfig '{ "layout": { "panes": [ "catalog:nope", "builtin:panel" ] } }') $scripts 'demo'
+    Assert-Equal 1 @($list.Panes).Count 'only the panel'
+    Assert-Match "'nope' is not in the catalog \(catalog: shell, ghost\)" $list.Skipped[0] 'lists the catalog'
+}
+
+Test 'catalog: the layout of a catalog pane is a valid wt line' {
+    $ctx = New-TestCtx (New-TestConfig '{ "layout": { "panes": [ "catalog:shell", "builtin:panel" ] } }')
+    $cmds = @(& $coreLayout $ctx)
+    Assert-ValidWt $cmds 'catalog layout'
+    Assert-Match 'split-pane -V -s 0\.25 .* powershell\.exe -NoLogo$' $cmds[1] 'catalog pane on top of the column'
+}
+${function:Get-ReiCatalog} = $realCatalog
+
 Complete-Tests
