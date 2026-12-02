@@ -155,10 +155,13 @@ function ConvertTo-ReiProcessArg([string]$Value) {
 # The background process: this file run with -Title (and -NotMaximized), in a new powershell.exe with
 # no console window. With no console, Windows Terminal (when it is the default terminal) has no window
 # to open for it. $Script is for tests/window.tests.ps1, which runs a script that echoes what it gets.
+# Always Windows PowerShell 5.1, from where every Windows has it: not $PSHOME, which under PowerShell 7
+# (rei.ps1 run from pwsh) is pwsh's folder, with no powershell.exe in it.
 $script:ReiWindowScript = $PSCommandPath
+$script:ReiWindowsPowerShell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 function New-ReiWindowCheckProcess([string]$Title, [bool]$NotMaximized, [string]$Script = $script:ReiWindowScript) {
     $psi = New-Object System.Diagnostics.ProcessStartInfo
-    $psi.FileName = Join-Path $PSHOME 'powershell.exe'
+    $psi.FileName = $script:ReiWindowsPowerShell
     $psi.Arguments = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File {0} -Title {1}{2}' -f
         (ConvertTo-ReiProcessArg $Script), (ConvertTo-ReiProcessArg $Title), $(if ($NotMaximized) { ' -NotMaximized' } else { '' })
     $psi.UseShellExecute = $false

@@ -105,6 +105,15 @@ Test 'argument: quoted, with backslashes doubled only where they count' {
     Assert-Equal '"a\\\"b"' (ConvertTo-ReiProcessArg 'a\"b') 'backslash before a quote doubled'
 }
 
+Test 'process: always Windows PowerShell 5.1, even when rei runs under PowerShell 7' {
+    $psi = New-ReiWindowCheckProcess 'X rei' $false
+    $expected = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    Assert-Equal $expected $psi.FileName 'the Windows PowerShell path, not one under $PSHOME'
+    Assert-True (Test-Path -LiteralPath $psi.FileName) 'it exists'
+    Assert-True $psi.CreateNoWindow 'no console window'
+    Assert-True (-not $psi.UseShellExecute) 'started directly'
+}
+
 Test 'argument: the background process gets the title and -NotMaximized back unchanged' {
     $dir = Join-Path $env:TEMP ('rei-window-test-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $dir | Out-Null
