@@ -293,3 +293,8 @@ if ($DryRun) {
     return
 }
 Start-Process -FilePath $wt -ArgumentList $line
+
+# Windows Terminal sometimes creates the Rei window hidden, and every later rei would send its tabs
+# there. Show it if so (scripts/window.ps1).
+. (Join-Path $PSScriptRoot 'window.ps1')
+if ((Show-ReiWindow -Maximized $maximized) -gt 0) { Write-Host 'rei: the Rei window was hidden; it is shown again.' -ForegroundColor Yellow }

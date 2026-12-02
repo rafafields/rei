@@ -75,6 +75,7 @@ wt -w rei --maximized new-tab -p Rei --title "零 <name>" --suppressApplicationT
 - The sub-commands of each tab come from `Get-ReiLayout` in `scripts/layout.ps1`, or from your `config/layout.ps1` if you wrote one ([extending.md](extending.md)).
 - `-p Rei`: the profile installed by the installer (colours, font, padding), used only if the fragment exists. The panel pane uses `Rei Panel`, the same profile with text at 85 % of the size (10 pt when the font is 12 pt); run `rei -Customize` once to install it.
 - After the tabs are created, the first tab of this command is focused (`focus-tab -p` once per extra tab) and the cursor is in Claude Code in every tab.
+- Then `rei` checks that the Rei window can be seen. Windows Terminal has sometimes created it hidden: its tabs run but nothing is on screen, and every later `rei` adds tabs to that invisible window. If so, `rei` shows it (maximised, in front) and says `the Rei window was hidden; it is shown again`. The check looks for windows whose title starts with 零 and waits up to 4 seconds for one to appear (`scripts/window.ps1`).
 
 `claude` is started from its full path (`Get-Command claude`), so it also works when it is a `.exe` outside the profile's `PATH`.
 
