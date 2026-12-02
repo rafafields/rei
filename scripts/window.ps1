@@ -14,7 +14,7 @@
 # moment to compile, so `rei` does not wait for it. That process cannot print, so a window it had to
 # show is logged to data/window.log. Without -Background the check runs now; without -Title the
 # file only defines its functions.
-param([string]$Title, [switch]$Restored, [switch]$Background)
+param([string]$Title, [switch]$NotMaximized, [switch]$Background)
 
 function Initialize-ReiWindowApi {
     if ('ReiWindowApi' -as [type]) { return }
@@ -107,13 +107,13 @@ if ($Title -and $Background) {
         $psi = New-Object System.Diagnostics.ProcessStartInfo
         $psi.FileName = Join-Path $PSHOME 'powershell.exe'
         $psi.Arguments = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{0}" -Title "{1}"{2}' -f
-            (Join-Path $PSScriptRoot 'window.ps1'), ($Title -replace '"', '\"'), $(if ($Restored) { ' -Restored' } else { '' })
+            (Join-Path $PSScriptRoot 'window.ps1'), ($Title -replace '"', '\"'), $(if ($NotMaximized) { ' -NotMaximized' } else { '' })
         $psi.UseShellExecute = $false
         $psi.CreateNoWindow = $true
         [void][System.Diagnostics.Process]::Start($psi)
     } catch { }
 } elseif ($Title) {
-    $result = Restore-HiddenReiWindow -Title $Title -Maximized (-not $Restored)
+    $result = Restore-HiddenReiWindow -Title $Title -Maximized (-not $NotMaximized)
     if ($result.Shown -gt 0) {
         try {
             $dir = Join-Path (Split-Path -Parent $PSScriptRoot) 'data'
