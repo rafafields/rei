@@ -29,7 +29,20 @@ public static class ReiWindowApi {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
-    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    // Puts the window in front and returns whether it got there. Windows may refuse this to a process
+    // that is not in the foreground, as the check is; on 2026-12-02 it did not, even just after a
+    // keypress, so there is no workaround. The result goes to data/window.log, to show if it ever does.
+    // The switch takes a moment, so it waits up to half a second for the window to be in front.
+    public static bool BringToFront(IntPtr h) {
+        SetForegroundWindow(h);
+        for (int i = 0; i < 10; i++) {
+            if (GetForegroundWindow() == h) return true;
+            System.Threading.Thread.Sleep(50);
+        }
+        return GetForegroundWindow() == h;
+    }
     // Windows Terminal windows with exactly this title.
     public static List<ReiWindow> Find(string title) {
         var found = new List<ReiWindow>();
@@ -54,8 +67,9 @@ $script:ReiWindowWaitMs = 4000
 $script:ReiWindowGraceMs = 1500
 
 # Waits for a window titled $Title (the tab rei has just focused). Shows (maximised if $Maximized) and
-# brings to the front any that stays hidden for the grace period. Returns the number of windows it had
-# to show; never throws, rei has already launched.
+# brings to the front any that stays hidden for the grace period. Returns how many windows it had to
+# show (Shown) and how many of those ended up in front (InFront); never throws, rei has already
+# launched.
 function Restore-HiddenReiWindow([Parameter(Mandatory)][string]$Title, [Parameter(Mandatory)][bool]$Maximized) {
     try {
         Initialize-ReiWindowApi
@@ -73,16 +87,17 @@ function Restore-HiddenReiWindow([Parameter(Mandatory)][string]$Title, [Paramete
                 else { $stillWaiting = $true }
             }
             if ($windows.Count -gt 0 -and -not $stillWaiting) {
+                $inFront = 0
                 foreach ($h in $toShow) {
                     [void][ReiWindowApi]::ShowWindow($h, $(if ($Maximized) { 3 } else { 5 }))   # SW_SHOWMAXIMIZED / SW_SHOW
-                    [void][ReiWindowApi]::SetForegroundWindow($h)
+                    if ([ReiWindowApi]::BringToFront($h)) { $inFront++ }
                 }
-                return $toShow.Count
+                return [pscustomobject]@{ Shown = $toShow.Count; InFront = $inFront }
             }
             Start-Sleep -Milliseconds 250
         } while ($stillWaiting -or [DateTime]::UtcNow -lt $deadline)   # a hidden window gets its whole grace period
-        0
-    } catch { 0 }
+        [pscustomobject]@{ Shown = 0; InFront = 0 }
+    } catch { [pscustomobject]@{ Shown = 0; InFront = 0 } }
 }
 
 # No console window for the background process: with none, Windows Terminal (when it is the default
@@ -99,12 +114,13 @@ if ($Project -and $Background) {
     } catch { }
 } elseif ($Project) {
     $title = [string][char]0x96F6 + ' ' + $Project
-    $shown = Restore-HiddenReiWindow -Title $title -Maximized (-not $Restored)
-    if ($shown -gt 0) {
+    $result = Restore-HiddenReiWindow -Title $title -Maximized (-not $Restored)
+    if ($result.Shown -gt 0) {
         try {
             $dir = Join-Path (Split-Path -Parent $PSScriptRoot) 'data'
             if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }
-            $line = '{0:yyyy-MM-ddTHH:mm:ss} the Rei window ({1}) was hidden; it is shown again' -f (Get-Date), $Project
+            $where = $(if ($result.InFront -eq $result.Shown) { 'in front' } else { 'but Windows kept it behind the active window' })
+            $line = '{0:yyyy-MM-ddTHH:mm:ss} the Rei window ({1}) was hidden; it is shown again, {2}' -f (Get-Date), $Project, $where
             Add-Content -LiteralPath (Join-Path $dir 'window.log') -Value $line -Encoding UTF8
         } catch { }
     }
