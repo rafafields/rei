@@ -37,25 +37,40 @@ public static class ReiWindowApi {
 '@
 }
 
-# Waits up to $TimeoutMs for a Rei window. Shows (maximised if $Maximized) and brings to the front any
-# that is hidden. Returns the number of windows it had to show; never throws, rei has already launched.
-function Show-ReiWindow([bool]$Maximized = $true, [int]$TimeoutMs = 4000) {
+# How long rei waits for a Rei window to appear, and how long a window must stay hidden before rei
+# shows it: Windows Terminal titles a new window before it first shows it, so a window seen hidden
+# once may just be starting.
+$script:ReiWindowWaitMs = 4000
+$script:ReiWindowGraceMs = 1500
+
+# Waits for a Rei window. Shows (maximised if $Maximized) and brings to the front any that stays hidden
+# for the grace period. Returns the number of windows it had to show; never throws, rei has already
+# launched.
+function Show-ReiWindow([Parameter(Mandatory)][bool]$Maximized) {
     try {
         Initialize-ReiWindowApi
-        $shown = 0
-        $deadline = [DateTime]::UtcNow.AddMilliseconds($TimeoutMs)
+        $deadline = [DateTime]::UtcNow.AddMilliseconds($script:ReiWindowWaitMs)
+        $hiddenSince = @{}   # handle -> first time it was seen hidden
         do {
+            $now = [DateTime]::UtcNow
             $windows = [ReiWindowApi]::Find($script:ReiKanji)
+            $stillWaiting = $false
+            $toShow = @()
             foreach ($w in $windows) {
-                if (-not $w.Value) {
-                    [void][ReiWindowApi]::ShowWindow($w.Key, $(if ($Maximized) { 3 } else { 5 }))   # SW_SHOWMAXIMIZED / SW_SHOW
-                    [void][ReiWindowApi]::SetForegroundWindow($w.Key)
-                    $shown++
-                }
+                if ($w.Value) { continue }
+                if (-not $hiddenSince.ContainsKey($w.Key)) { $hiddenSince[$w.Key] = $now }
+                if (($now - $hiddenSince[$w.Key]).TotalMilliseconds -ge $script:ReiWindowGraceMs) { $toShow += $w.Key }
+                else { $stillWaiting = $true }
             }
-            if ($windows.Count -gt 0) { return $shown }
+            if ($windows.Count -gt 0 -and -not $stillWaiting) {
+                foreach ($h in $toShow) {
+                    [void][ReiWindowApi]::ShowWindow($h, $(if ($Maximized) { 3 } else { 5 }))   # SW_SHOWMAXIMIZED / SW_SHOW
+                    [void][ReiWindowApi]::SetForegroundWindow($h)
+                }
+                return $toShow.Count
+            }
             Start-Sleep -Milliseconds 250
-        } while ([DateTime]::UtcNow -lt $deadline)
-        $shown
+        } while ($stillWaiting -or [DateTime]::UtcNow -lt $deadline)   # a hidden window gets its whole grace period
+        0
     } catch { 0 }
 }
