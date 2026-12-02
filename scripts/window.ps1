@@ -128,14 +128,22 @@ function Get-ReiWindowLogLine($Result, [string]$Title, [DateTime]$Time) {
     '{0:yyyy-MM-ddTHH:mm:ss} the Rei window ({1}) {2}' -f $Time, $Title, $what
 }
 
+# One argument for a Windows command line, quoted so the program gets it back unchanged: backslashes
+# count only before a quote, so those, and the ones before the closing quote, are doubled.
+function ConvertTo-ReiProcessArg([string]$Value) {
+    $q = [regex]::Replace($Value, '(\\*)"', { param($m) $m.Groups[1].Value + $m.Groups[1].Value + '\"' })
+    $q = [regex]::Replace($q, '(\\+)$', { param($m) $m.Groups[1].Value + $m.Groups[1].Value })
+    '"' + $q + '"'
+}
+
 # No console window for the background process: with none, Windows Terminal (when it is the default
 # terminal) has no window to open for it.
 if ($Title -and $Background) {
     try {
         $psi = New-Object System.Diagnostics.ProcessStartInfo
         $psi.FileName = Join-Path $PSHOME 'powershell.exe'
-        $psi.Arguments = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{0}" -Title "{1}"{2}' -f
-            (Join-Path $PSScriptRoot 'window.ps1'), ($Title -replace '"', '\"'), $(if ($NotMaximized) { ' -NotMaximized' } else { '' })
+        $psi.Arguments = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File {0} -Title {1}{2}' -f
+            (ConvertTo-ReiProcessArg (Join-Path $PSScriptRoot 'window.ps1')), (ConvertTo-ReiProcessArg $Title), $(if ($NotMaximized) { ' -NotMaximized' } else { '' })
         $psi.UseShellExecute = $false
         $psi.CreateNoWindow = $true
         [void][System.Diagnostics.Process]::Start($psi)

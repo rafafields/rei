@@ -91,4 +91,34 @@ Test 'log: a failed check says why, even if nothing was found' {
     Assert-Match 'the check failed: Add-Type failed$' (Get-ReiWindowLogLine (New-Result 0 0 0 'Add-Type failed') $title $t0) 'the error'
 }
 
+Test 'argument: quoted, with backslashes doubled only where they count' {
+    Assert-Equal '"X rei"' (ConvertTo-ReiProcessArg 'X rei') 'plain'
+    Assert-Equal '"C:\code\rei\scripts\window.ps1"' (ConvertTo-ReiProcessArg 'C:\code\rei\scripts\window.ps1') 'inner backslashes kept'
+    Assert-Equal '"X rei\\"' (ConvertTo-ReiProcessArg 'X rei\') 'trailing backslash doubled'
+    Assert-Equal '"say \"hi\""' (ConvertTo-ReiProcessArg 'say "hi"') 'quotes escaped'
+    Assert-Equal '"a\\\"b"' (ConvertTo-ReiProcessArg 'a\"b') 'backslash before a quote doubled'
+}
+
+Test 'argument: powershell.exe -File gets the title back unchanged' {
+    $dir = Join-Path $env:TEMP ('rei-window-test-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $dir | Out-Null
+    try {
+        $echo = Join-Path $dir 'echo.ps1'
+        Set-Content -LiteralPath $echo -Encoding ASCII -Value 'param([string]$Title) [Console]::Out.Write([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Title)))'
+        $titles = @('X rei', 'X rei\', 'X a\\', 'X "q"', 'X a\"b', 'X semi;colon', (([string][char]0x96F6) + ' kanji'))
+        foreach ($t in $titles) {
+            $psi = New-Object System.Diagnostics.ProcessStartInfo
+            $psi.FileName = Join-Path $PSHOME 'powershell.exe'
+            $psi.Arguments = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File {0} -Title {1}' -f (ConvertTo-ReiProcessArg $echo), (ConvertTo-ReiProcessArg $t)
+            $psi.UseShellExecute = $false
+            $psi.CreateNoWindow = $true
+            $psi.RedirectStandardOutput = $true
+            $p = [System.Diagnostics.Process]::Start($psi)
+            $out = $p.StandardOutput.ReadToEnd()
+            [void]$p.WaitForExit(30000)
+            Assert-Equal $t ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($out.Trim()))) "round trip of [$t]"
+        }
+    } finally { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
 Complete-Tests
