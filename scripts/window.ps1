@@ -3,10 +3,11 @@
 # Sometimes Windows Terminal creates the Rei window hidden: the process and its tabs run, but nothing
 # is on screen. Every later `rei` sends its tabs to that hidden window (-w rei), so rei seems to do
 # nothing. It happened twice on 2026-12-02 right after running the installer, launched from Alacritty;
-# it could not be reproduced on purpose. After launching, rei looks for Rei windows (their title starts
-# with the kanji, the tab title rei sets) and shows any that is hidden.
-
-$script:ReiKanji = [string][char]0x96F6
+# it could not be reproduced on purpose. After launching, rei looks for the Rei window and shows it if
+# it is hidden. Windows Terminal cannot be asked which window is named rei, so rei finds it by its
+# title: a window's title is its focused tab's, and rei has just focused a tab titled with the kanji
+# and the project name. Matching that exact title, not only the kanji, leaves alone other windows
+# that happen to have a tab titled with the kanji.
 
 function Initialize-ReiWindowApi {
     if ('ReiWindowApi' -as [type]) { return }
@@ -20,14 +21,14 @@ public static class ReiWindowApi {
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
-    // Windows Terminal windows whose title starts with the prefix: handle and visibility.
-    public static List<KeyValuePair<IntPtr, bool>> Find(string prefix) {
+    // Windows Terminal windows with exactly this title: handle and visibility.
+    public static List<KeyValuePair<IntPtr, bool>> Find(string title) {
         var found = new List<KeyValuePair<IntPtr, bool>>();
         EnumWindows((h, l) => {
             var c = new StringBuilder(64); GetClassName(h, c, 64);
             if (c.ToString() == "CASCADIA_HOSTING_WINDOW_CLASS") {
                 var t = new StringBuilder(256); GetWindowText(h, t, 256);
-                if (t.ToString().StartsWith(prefix)) found.Add(new KeyValuePair<IntPtr, bool>(h, IsWindowVisible(h)));
+                if (t.ToString() == title) found.Add(new KeyValuePair<IntPtr, bool>(h, IsWindowVisible(h)));
             }
             return true;
         }, IntPtr.Zero);
@@ -43,17 +44,17 @@ public static class ReiWindowApi {
 $script:ReiWindowWaitMs = 4000
 $script:ReiWindowGraceMs = 1500
 
-# Waits for a Rei window. Shows (maximised if $Maximized) and brings to the front any that stays hidden
-# for the grace period. Returns the number of windows it had to show; never throws, rei has already
+# Waits for a window titled $Title (the tab rei has just focused). Shows (maximised if $Maximized) and
+# brings to the front any that stays hidden for the grace period. Returns the number of windows it had to show; never throws, rei has already
 # launched.
-function Show-ReiWindow([Parameter(Mandatory)][bool]$Maximized) {
+function Show-ReiWindow([Parameter(Mandatory)][string]$Title, [Parameter(Mandatory)][bool]$Maximized) {
     try {
         Initialize-ReiWindowApi
         $deadline = [DateTime]::UtcNow.AddMilliseconds($script:ReiWindowWaitMs)
         $hiddenSince = @{}   # handle -> first time it was seen hidden
         do {
             $now = [DateTime]::UtcNow
-            $windows = [ReiWindowApi]::Find($script:ReiKanji)
+            $windows = [ReiWindowApi]::Find($Title)
             $stillWaiting = $false
             $toShow = @()
             foreach ($w in $windows) {
